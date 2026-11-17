@@ -4,6 +4,5 @@
 !example.env
 node_modules/
 coverage/
-docs/bob-sessions/*.json
-docs/bob-screenshots/*.png
-docs/bob-screenshots/*.jpg
+# IBM Bob reports and screenshots are submission evidence. Review them for
+# credentials or personal data before committing, but keep the approved files.
