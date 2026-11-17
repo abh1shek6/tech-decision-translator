@@ -1,0 +1,9 @@
+.DS_Store
+.env
+.env.*
+!example.env
+node_modules/
+coverage/
+docs/bob-sessions/*.json
+docs/bob-screenshots/*.png
+docs/bob-screenshots/*.jpg

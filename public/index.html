@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A source-backed laptop, dock, and monitor compatibility prototype." />
+    <title>Evidence-First Tech Decision Translator</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#decision-form">Skip to setup builder</a>
+    <header class="site-header">
+      <div class="brand-mark" aria-hidden="true">ET</div>
+      <div>
+        <p class="eyebrow">Evidence-first decision support</p>
+        <h1>Tech Decision Translator</h1>
+      </div>
+      <p class="catalog-status"><span aria-hidden="true">●</span> Curated demo catalog</p>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow accent">Laptop · dock · monitor compatibility</p>
+          <h2 id="hero-title">Choose a setup you can explain.</h2>
+          <p class="hero-copy">Describe what you need. The prototype turns it into visible requirements, applies transparent compatibility checks, and links every decision-critical fact to an official source.</p>
+        </div>
+        <aside class="trust-boundary" aria-label="Trust boundary">
+          <p class="eyebrow">Trust boundary</p>
+          <p>It does not claim live prices or stock, make a purchase, or guess when a source cannot verify a fact.</p>
+        </aside>
+      </section>
+
+      <section class="workspace" aria-label="Setup analysis workspace">
+        <form id="decision-form" class="decision-form" novalidate>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow accent">Step 1</p>
+              <h2>Describe the setup</h2>
+            </div>
+            <p>Start with a supported laptop, then set the constraints that matter.</p>
+          </div>
+
+          <label class="full-width" for="description">
+            What are you trying to do?
+            <span>Use everyday language. The assistant highlights any constraints it can infer, but you stay in control.</span>
+            <textarea id="description" name="description" rows="4" placeholder="Example: I need a desk setup for coding with two 4K monitors, reliable charging, and a maximum accessory budget of $1,400."></textarea>
+          </label>
+
+          <div class="scenario-row" aria-label="Demo scenarios">
+            <span>Try a scenario:</span>
+            <button type="button" class="text-button" data-scenario="dual4k">Dual 4K workspace</button>
+            <button type="button" class="text-button" data-scenario="gaming">High-refresh display</button>
+            <button type="button" class="text-button" data-scenario="unsupported">Unsupported dual display</button>
+          </div>
+
+          <div class="controls-grid">
+            <label for="laptopId">
+              Current laptop
+              <select id="laptopId" name="laptopId" required>
+                <option value="">Loading supported laptops…</option>
+              </select>
+            </label>
+
+            <label for="monitorCount">
+              External monitors
+              <select id="monitorCount" name="monitorCount">
+                <option value="1">One monitor</option>
+                <option value="2">Two monitors</option>
+              </select>
+            </label>
+
+            <label for="minResolution">
+              Minimum resolution
+              <select id="minResolution" name="minResolution">
+                <option value="fhd">Full HD (1080p)</option>
+                <option value="qhd" selected>QHD (1440p)</option>
+                <option value="4k">4K (2160p)</option>
+              </select>
+            </label>
+
+            <label for="minRefreshHz">
+              Minimum refresh rate
+              <select id="minRefreshHz" name="minRefreshHz">
+                <option value="60" selected>60 Hz</option>
+                <option value="100">100 Hz</option>
+                <option value="144">144 Hz</option>
+                <option value="165">165 Hz</option>
+              </select>
+            </label>
+
+            <label for="maxAccessoryBudgetUsd">
+              Accessory budget (static demo prices)
+              <input id="maxAccessoryBudgetUsd" name="maxAccessoryBudgetUsd" type="number" min="100" max="3000" step="50" value="1000" />
+            </label>
+
+            <fieldset class="charging-fieldset">
+              <legend>Laptop charging</legend>
+              <label class="toggle-label" for="needsReliableCharging">
+                <input id="needsReliableCharging" name="needsReliableCharging" type="checkbox" checked />
+                Require the dock to meet the laptop’s preferred charging threshold
+              </label>
+            </fieldset>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary-button">Check compatible setups</button>
+            <p id="form-message" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+
+        <aside class="method-card" aria-label="How the decision is made">
+          <p class="eyebrow accent">How this prototype works</p>
+          <ol>
+            <li>It makes your constraints visible.</li>
+            <li>It checks only known catalog facts.</li>
+            <li>It distinguishes a failure from missing evidence.</li>
+            <li>You review the tradeoffs and decide.</li>
+          </ol>
+          <p class="method-note">Objective compatibility claims come from deterministic rules. A future AI layer can improve the conversation and evidence retrieval without being allowed to invent product facts.</p>
+        </aside>
+      </section>
+
+      <section id="results" class="results-section" aria-live="polite" aria-label="Compatibility results" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="eyebrow accent">Step 2</p>
+            <h2>Your evidence-backed options</h2>
+          </div>
+          <button type="button" class="secondary-button" id="change-priorities">Change priorities</button>
+        </div>
+        <div id="interpretation" class="interpretation"></div>
+        <div id="clarifying-questions" class="clarifying-questions"></div>
+        <div id="result-summary" class="result-summary"></div>
+        <div id="result-list" class="result-list"></div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Prototype data: manufacturer specifications plus synthetic static price snapshots. Verify a final purchase with the manufacturer and seller.</p>
+    </footer>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,112 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { catalog, publicCatalog } from './src/catalog.mjs';
+import { enumerateConfigurations } from './src/compatibility.mjs';
+import {
+  getClarifyingQuestions,
+  inferRequirementsFromText,
+  normalizeRequirements,
+} from './src/requirements.mjs';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicDirectory = path.join(dirname, 'public');
+const port = Number(process.env.PORT || 4173);
+const mimeTypes = {
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+};
+
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+
+    if (request.method === 'GET' && url.pathname === '/api/catalog') {
+      return sendJson(response, 200, publicCatalog());
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/recommend') {
+      const body = await readJson(request);
+      const parsed = inferRequirementsFromText(body.description || '', body);
+      // The guided controls are explicit user choices. Text inference can fill
+      // in a missing detail, but it must never silently override a choice that
+      // the user has made in the form.
+      const requirements = normalizeRequirements({ ...parsed.inferred, ...body });
+      const decision = enumerateConfigurations({ catalog, requirements });
+      return sendJson(response, 200, {
+        requirements,
+        inferredFromDescription: parsed.inferred,
+        clarifyingQuestions: getClarifyingQuestions(requirements),
+        ...decision,
+      });
+    }
+
+    if (request.method === 'GET') {
+      return serveStaticFile(url.pathname, response);
+    }
+
+    return sendJson(response, 404, { error: 'Route not found.' });
+  } catch (error) {
+    console.error(error);
+    const status = error.message === 'Invalid JSON request body.' ? 400 : 500;
+    return sendJson(response, status, { error: status === 400 ? error.message : 'Unexpected server error.' });
+  }
+});
+
+server.listen(port, () => {
+  console.log(`Evidence-First Tech Decision Translator is running at http://localhost:${port}`);
+});
+
+async function serveStaticFile(pathname, response) {
+  const requestedPath = pathname === '/' ? '/index.html' : pathname;
+  const safePath = path.normalize(requestedPath).replace(/^([.][.][/\\])+/, '');
+  const filePath = path.join(publicDirectory, safePath);
+
+  if (!filePath.startsWith(publicDirectory)) {
+    return sendJson(response, 403, { error: 'Forbidden.' });
+  }
+
+  try {
+    const content = await readFile(filePath);
+    const extension = path.extname(filePath);
+    response.writeHead(200, {
+      'Content-Type': mimeTypes[extension] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
+    response.end(content);
+  } catch {
+    sendJson(response, 404, { error: 'File not found.' });
+  }
+}
+
+function readJson(request) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    request.setEncoding('utf8');
+    request.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 100_000) {
+        request.destroy();
+        reject(new Error('Request body is too large.'));
+      }
+    });
+    request.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('Invalid JSON request body.'));
+      }
+    });
+    request.on('error', reject);
+  });
+}
+
+function sendJson(response, status, payload) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(JSON.stringify(payload));
+}
