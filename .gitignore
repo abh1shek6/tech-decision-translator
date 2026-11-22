@@ -1,7 +1,7 @@
 .DS_Store
 .env
 .env.*
-!example.env
+!.env.example
 node_modules/
 coverage/
 # IBM Bob reports and screenshots are submission evidence. Review them for

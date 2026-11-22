@@ -4,12 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { catalog, publicCatalog } from './src/catalog.mjs';
-import { enumerateConfigurations } from './src/compatibility.mjs';
+import { enumerateConfigurations, evaluateConfiguration } from './src/compatibility.mjs';
 import {
   getClarifyingQuestions,
   inferRequirementsFromText,
   normalizeRequirements,
 } from './src/requirements.mjs';
+import { explainConfiguration } from './src/watsonx.mjs';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.join(dirname, 'public');
@@ -44,6 +45,36 @@ const server = createServer(async (request, response) => {
         clarifyingQuestions: getClarifyingQuestions(requirements),
         ...decision,
       });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/explain') {
+      const body = await readJson(request);
+      const { configurationId, requirements: clientRequirements } = body;
+      if (typeof configurationId !== 'string' || !configurationId) {
+        return sendJson(response, 400, { error: 'configurationId is required.' });
+      }
+      if (!clientRequirements || typeof clientRequirements !== 'object') {
+        return sendJson(response, 400, { error: 'requirements object is required.' });
+      }
+
+      // Resolve catalog items from the config ID.
+      const [laptopId, dockId, monitorId] = configurationId.split(':');
+      const laptop  = catalog.laptops.find((item) => item.id === laptopId);
+      const dock    = catalog.docks.find((item) => item.id === dockId);
+      const monitor = catalog.monitors.find((item) => item.id === monitorId);
+
+      if (!laptop || !dock || !monitor) {
+        return sendJson(response, 400, { error: 'Configuration ID references unknown catalog items.' });
+      }
+
+      // Use the authoritative requirements sent by the client (already produced
+      // by /api/recommend's normalizeRequirements). Re-normalise to guard against
+      // tampering, but keep the user's actual resolution/refresh/budget values.
+      const requirements = normalizeRequirements(clientRequirements);
+
+      const decision = evaluateConfiguration({ laptop, dock, monitor, requirements });
+      const explanation = await explainConfiguration({ configurationId, decision });
+      return sendJson(response, 200, { configurationId, explanation });
     }
 
     if (request.method === 'GET') {

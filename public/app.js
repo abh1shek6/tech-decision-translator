@@ -157,7 +157,9 @@ function renderResults(data) {
 
   resultList.innerHTML = '';
   for (const result of displayResults) {
-    resultList.append(createResultCard(result));
+    // Pass the authoritative requirements from /api/recommend so the explain
+    // request can re-run the deterministic evaluator with the same inputs.
+    resultList.append(createResultCard(result, data.requirements));
   }
 }
 
@@ -198,7 +200,33 @@ function renderClarifyingQuestions(questions = []) {
   }
 }
 
-function createResultCard(result) {
+async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
+  buttonEl.disabled = true;
+  buttonEl.textContent = 'Asking IBM watsonx…';
+  panelEl.hidden = false;
+  panelEl.className = 'watsonx-panel';
+  panelEl.textContent = 'Contacting IBM watsonx.ai…';
+
+  try {
+    const response = await fetch('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ configurationId: result.id, requirements }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Explain request failed.');
+    renderMarkdown(data.explanation, panelEl);
+    panelEl.className = 'watsonx-panel';
+  } catch (error) {
+    panelEl.textContent = error.message || 'IBM watsonx could not be reached.';
+    panelEl.className = 'watsonx-panel error';
+  } finally {
+    buttonEl.disabled = false;
+    buttonEl.innerHTML = '<span class="watsonx-badge">IBM watsonx</span> Re-explain';
+  }
+}
+
+function createResultCard(result, requirements) {
   const card = document.createElement('article');
   card.className = 'result-card';
 
@@ -269,9 +297,116 @@ function createResultCard(result) {
   }
   tradeoffs.append(tradeoffTitle, tradeoffList);
 
-  body.append(checks, evidence, tradeoffs);
+  const watsonxRow = document.createElement('section');
+  watsonxRow.className = 'watsonx-row';
+
+  const explainBtn = document.createElement('button');
+  explainBtn.type = 'button';
+  explainBtn.className = 'watsonx-explain-btn';
+  explainBtn.innerHTML = '<span class="watsonx-badge">IBM watsonx</span> Explain this result';
+
+  const explanationPanel = document.createElement('div');
+  explanationPanel.className = 'watsonx-panel';
+  explanationPanel.hidden = true;
+
+  const disclaimer = document.createElement('p');
+  disclaimer.className = 'watsonx-disclaimer';
+  disclaimer.textContent =
+    'AI explanation only — the compatibility decision above is determined by the deterministic engine and cannot be changed by this layer. ' +
+    'Prices shown are synthetic demo snapshots, not live seller prices. You make the final purchase decision.';
+
+  explainBtn.addEventListener('click', () =>
+    explainWithWatsonx(result, requirements, explanationPanel, explainBtn),
+  );
+
+  watsonxRow.append(explainBtn, explanationPanel, disclaimer);
+  body.append(checks, evidence, tradeoffs, watsonxRow);
   card.append(header, body);
   return card;
+}
+
+/**
+ * Renders a small Markdown subset (paragraphs, unordered list items, **bold**)
+ * into `container` using DOM APIs and text nodes only. Never assigns to innerHTML.
+ * Plain text with no Markdown is preserved unchanged.
+ *
+ * Mixed blocks (prose lines and bullet lines interleaved) are handled by a
+ * line-by-line state machine that flushes the current run whenever the line
+ * type changes, preserving original order.
+ */
+function renderMarkdown(text, container) {
+  container.textContent = '';
+
+  // All lines across the whole text, blank lines act as run separators.
+  const lines = text.split('\n');
+
+  // Current accumulator for the active run.
+  let runKind = null;   // 'para' | 'list'
+  let runLines = [];
+
+  function flushRun() {
+    if (!runLines.length) return;
+    if (runKind === 'list') {
+      const ul = document.createElement('ul');
+      ul.className = 'md-list';
+      for (const l of runLines) {
+        const li = document.createElement('li');
+        appendInline(li, l);
+        ul.append(li);
+      }
+      container.append(ul);
+    } else {
+      const p = document.createElement('p');
+      p.className = 'md-para';
+      appendInline(p, runLines.join(' '));
+      container.append(p);
+    }
+    runLines = [];
+    runKind = null;
+  }
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      // Blank line — flush the current run and start fresh.
+      flushRun();
+      continue;
+    }
+
+    const isBullet = /^[-*]\s+/.test(line);
+
+    if (isBullet) {
+      if (runKind === 'para') flushRun();
+      runKind = 'list';
+      runLines.push(line.replace(/^[-*]\s+/, ''));
+    } else {
+      if (runKind === 'list') flushRun();
+      runKind = 'para';
+      runLines.push(line);
+    }
+  }
+
+  flushRun();
+}
+
+/**
+ * Appends inline content to `el`, splitting on **bold** markers.
+ * Uses only text nodes and <strong> elements.
+ */
+function appendInline(el, text) {
+  // Split on **…** pairs; odd-indexed segments are bold content.
+  const parts = text.split(/\*\*(.+?)\*\*/);
+  for (let i = 0; i < parts.length; i++) {
+    if (!parts[i]) continue;
+    if (i % 2 === 1) {
+      const strong = document.createElement('strong');
+      strong.appendChild(document.createTextNode(parts[i]));
+      el.appendChild(strong);
+    } else {
+      el.appendChild(document.createTextNode(parts[i]));
+    }
+  }
 }
 
 function createStatusPill(status) {
