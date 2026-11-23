@@ -17,6 +17,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { retrieveClaims } from './retrieval.mjs';
+
 // ---------------------------------------------------------------------------
 // Config — loaded once at module evaluation time
 // ---------------------------------------------------------------------------
@@ -37,19 +39,26 @@ const MAX_ROUNDS = 3;
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a plain-language explanation string for a single configuration, or
- * a configuration-needed / provider-failure message string — never throws.
+ * Returns { explanation: string, retrievedClaims: Claim[] } for a single
+ * configuration.  Never throws — explanation carries the error message on
+ * failure, retrievedClaims is [] when the loop never called search_source_claims.
+ *
+ * retrievedClaims is the de-duplicated union of claims from every
+ * search_source_claims tool call made inside the agentic loop, capped at 4.
+ * De-duplication uses the same sourceUrl:field key as the catalog layer.
  *
  * @param {{ configurationId: string, decision: object }} params
  *   decision is the full object from evaluateConfiguration()
  */
 export async function explainConfiguration({ configurationId, decision }) {
   if (!WATSONX_API_KEY) {
-    return (
-      'IBM watsonx explanation is not configured. ' +
-      'Add WATSONX_API_KEY to your local .env file and restart the server. ' +
-      'See .env.example for the other required values.'
-    );
+    return {
+      explanation:
+        'IBM watsonx explanation is not configured. ' +
+        'Add WATSONX_API_KEY to your local .env file and restart the server. ' +
+        'See .env.example for the other required values.',
+      retrievedClaims: [],
+    };
   }
 
   let iamToken;
@@ -57,20 +66,24 @@ export async function explainConfiguration({ configurationId, decision }) {
     iamToken = await fetchIamToken(WATSONX_API_KEY);
   } catch (error) {
     console.error('[watsonx] IAM token exchange failed:', error.message);
-    return (
-      'The IBM watsonx service could not be reached right now (IAM token exchange failed). ' +
-      'The compatibility result above is still accurate.'
-    );
+    return {
+      explanation:
+        'The IBM watsonx service could not be reached right now (IAM token exchange failed). ' +
+        'The compatibility result above is still accurate.',
+      retrievedClaims: [],
+    };
   }
 
   try {
     return await runAgenticLoop({ iamToken, configurationId, decision });
   } catch (error) {
     console.error('[watsonx] Agentic loop failed:', error.message);
-    return (
-      'The IBM watsonx service returned an unexpected error. ' +
-      'The compatibility result above is still accurate.'
-    );
+    return {
+      explanation:
+        'The IBM watsonx service returned an unexpected error. ' +
+        'The compatibility result above is still accurate.',
+      retrievedClaims: [],
+    };
   }
 }
 
@@ -123,47 +136,75 @@ const TOOLS = [
   {
     type: 'function',
     function: {
-      name: 'get_source_claims',
+      name: 'search_source_claims',
       description:
-        'Returns the official-source evidence claims (field, value, source URL, and summary) ' +
-        'for the configuration. Use these to ground your explanation in verified facts.',
+        'Searches the official-source evidence claims for the configuration and returns ' +
+        'the most relevant ones (up to 4). Pass a short query describing what you need ' +
+        'evidence for (e.g. "charging power delivery", "external display limit", ' +
+        '"host connection protocol"). Use these claims to ground your explanation in verified facts.',
       parameters: {
         type: 'object',
         properties: {
           configuration_id: {
             type: 'string',
-            description: 'The configuration ID to retrieve source claims for.',
+            description: 'The configuration ID to search source claims for.',
+          },
+          query: {
+            type: 'string',
+            description:
+              'Short free-text query describing which aspect of the configuration ' +
+              'you need evidence for (e.g. "96W charging", "dual display", "Thunderbolt 4").',
           },
         },
-        required: ['configuration_id'],
+        required: ['configuration_id', 'query'],
       },
     },
   },
 ];
+
+// Per-round tool subsets used to enforce the retrieval sequence.
+// Round 0: decision only  — model must call get_decision.
+// Round 1: retrieval only — model must call search_source_claims.
+// Round 2: both tools     — model is expected to produce its final text.
+const TOOLS_DECISION_ONLY  = [TOOLS[0]];
+const TOOLS_RETRIEVAL_ONLY = [TOOLS[1]];
+const TOOLS_ALL            = TOOLS;
 
 // Valid tool names — guards against model hallucinating tool names
 const VALID_TOOL_NAMES = new Set(TOOLS.map((t) => t.function.name));
 
 // ---------------------------------------------------------------------------
 // Tool execution (uses the already-computed decision — no re-evaluation)
+// claimsCollector is mutated in-place so the loop accumulates unique claims
+// across every search_source_claims call made during the agentic session.
 // ---------------------------------------------------------------------------
 
-function executeTool(name, argsJson, decision) {
+function executeTool(name, argsJson, decision, claimsCollector) {
   if (!VALID_TOOL_NAMES.has(name)) {
     return JSON.stringify({ error: `Unknown tool: ${name}. Valid tools: ${[...VALID_TOOL_NAMES].join(', ')}.` });
   }
 
-  // Parse and validate that arguments are a plain object (not an array or primitive).
+  let args;
   try {
     const parsed = JSON.parse(argsJson || '{}');
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return JSON.stringify({ error: 'Tool arguments must be a JSON object.' });
     }
+    args = parsed;
   } catch {
     return JSON.stringify({ error: 'Tool arguments were not valid JSON.' });
   }
 
   if (name === 'get_decision') {
+    // configuration_id is required and must match the decision in scope.
+    if (!args.configuration_id) {
+      return JSON.stringify({ error: 'configuration_id is required for get_decision.' });
+    }
+    if (args.configuration_id !== decision.id) {
+      return JSON.stringify({
+        error: `configuration_id "${args.configuration_id}" does not match the active decision "${decision.id}".`,
+      });
+    }
     const { status, accessoryCostUsd, checks, monitorCount, laptop, dock, monitor } = decision;
     return JSON.stringify({
       configurationId: decision.id,
@@ -178,12 +219,34 @@ function executeTool(name, argsJson, decision) {
     });
   }
 
-  if (name === 'get_source_claims') {
+  if (name === 'search_source_claims') {
+    // configuration_id is required and must match the decision in scope.
+    if (!args.configuration_id) {
+      return JSON.stringify({ error: 'configuration_id is required for search_source_claims.' });
+    }
+    if (args.configuration_id !== decision.id) {
+      return JSON.stringify({
+        error: `configuration_id "${args.configuration_id}" does not match the active decision "${decision.id}".`,
+      });
+    }
+    const query = typeof args.query === 'string' ? args.query : '';
+    const claims = retrieveClaims(decision, query);
+
+    // Accumulate unique claims across all search_source_claims calls in this
+    // session. De-duplication key: sourceUrl:field (same as catalog uniqueClaims).
+    // The final set is capped at 4 when the loop returns.
+    for (const claim of claims) {
+      const key = `${claim.sourceUrl}:${claim.field}`;
+      if (!claimsCollector.seen.has(key)) {
+        claimsCollector.seen.add(key);
+        claimsCollector.claims.push(claim);
+      }
+    }
+
     return JSON.stringify({
       configurationId: decision.id,
-      sourceClaims: (decision.sourceClaims || []).map(({ field, value, sourceUrl, summary, verifiedAt }) => ({
-        field, value, sourceUrl, summary, verifiedAt,
-      })),
+      query,
+      sourceClaims: claims,
       note: 'These are the only product facts verified in this demo catalog. Do not invent additional facts.',
     });
   }
@@ -200,7 +263,7 @@ const SYSTEM_PROMPT = `You are a transparent technical advisor integrated into a
 Your job is to explain, in plain language, why a specific laptop + dock + monitor configuration was marked eligible, ineligible, or cannot_verify by the deterministic compatibility engine.
 
 Rules you must follow:
-1. Use the get_decision tool to retrieve the compatibility decision. Use get_source_claims to retrieve official-source evidence.
+1. Use the get_decision tool to retrieve the compatibility decision. Use search_source_claims with a focused query (e.g. "charging power", "display outputs", "host protocol") to retrieve the official-source evidence most relevant to the checks you need to explain.
 2. Explain the outcome in 3–5 sentences of plain language. Mention the specific check that passed, failed, or could not be verified.
 3. If a check failed, state clearly what the user would need to change. If cannot_verify, explain what information is missing.
 4. Never invent product specifications, prices, or compatibility facts. If a fact is not in the tool results, say you do not have enough information.
@@ -211,6 +274,17 @@ Rules you must follow:
 
 // ---------------------------------------------------------------------------
 // Agentic loop
+//
+// Enforced tool sequence across up to MAX_ROUNDS (3) rounds:
+//
+//   Round 0 — expose get_decision only, require a tool call.
+//             If the model skips the call, fail immediately.
+//   Round 1 — expose search_source_claims only, require a tool call.
+//             Guarantees retrieval happens before the explanation.
+//             If the model skips the call, fail immediately.
+//   Round 2 — expose both tools, let the model produce final text (auto).
+//             If it fires another tool call we execute it and fall through
+//             to the fallback message rather than fabricating an answer.
 // ---------------------------------------------------------------------------
 
 async function runAgenticLoop({ iamToken, configurationId, decision }) {
@@ -222,11 +296,22 @@ async function runAgenticLoop({ iamToken, configurationId, decision }) {
     },
   ];
 
+  // Mutable collector: accumulates unique claims across all search_source_claims
+  // calls in this session. Using an object so executeTool can mutate by reference.
+  // seen: de-duplication set (sourceUrl:field); claims: ordered unique list.
+  const claimsCollector = { seen: new Set(), claims: [] };
+
+  // Per-round configuration: which tools to expose and whether a tool call
+  // is mandatory (required) or optional (auto).
+  const roundConfig = [
+    { allowedTools: TOOLS_DECISION_ONLY,  toolChoiceOption: 'required' },
+    { allowedTools: TOOLS_RETRIEVAL_ONLY, toolChoiceOption: 'required' },
+    { allowedTools: TOOLS_ALL,            toolChoiceOption: 'auto'     },
+  ];
+
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    // First round: force a tool call so the model always retrieves facts before
-    // producing its explanation. Subsequent rounds: let the model decide.
-    const toolChoiceOption = round === 0 ? 'required' : 'auto';
-    const response = await callWatsonxChat({ iamToken, messages, toolChoiceOption });
+    const { allowedTools, toolChoiceOption } = roundConfig[round];
+    const response = await callWatsonxChat({ iamToken, messages, allowedTools, toolChoiceOption });
 
     const message = response?.choices?.[0]?.message;
     if (!message) {
@@ -239,10 +324,25 @@ async function runAgenticLoop({ iamToken, configurationId, decision }) {
     const content   = message.content ?? '';
     const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
 
-    // If no tool calls, the model has produced its final explanation.
     if (toolCalls.length === 0) {
-      if (content.trim()) return content.trim();
-      // Message present but empty — nothing useful returned.
+      // Rounds 0 and 1 required a tool call — the model skipped it.
+      // Return the fallback rather than presenting an unsupported answer.
+      if (toolChoiceOption === 'required') {
+        console.error(`[watsonx] Round ${round}: model did not call a required tool.`);
+        return {
+          explanation:
+            'IBM watsonx did not retrieve the required evidence for this configuration. ' +
+            'The compatibility result above is still accurate.',
+          retrievedClaims: claimsCollector.claims,
+        };
+      }
+
+      // Round 2 (auto): no tool call means the model produced its final answer.
+      if (content.trim()) {
+        return { explanation: content.trim(), retrievedClaims: claimsCollector.claims };
+      }
+
+      // Empty content on the final round — nothing useful returned.
       break;
     }
 
@@ -265,7 +365,7 @@ async function runAgenticLoop({ iamToken, configurationId, decision }) {
         argsJson = '{}';
       }
 
-      const result = executeTool(toolName, argsJson, decision);
+      const result = executeTool(toolName, argsJson, decision, claimsCollector);
       messages.push({
         role: 'tool',
         tool_call_id: toolCallId,
@@ -274,23 +374,26 @@ async function runAgenticLoop({ iamToken, configurationId, decision }) {
     }
   }
 
-  return (
-    'IBM watsonx did not return a usable explanation for this configuration. ' +
-    'The compatibility result above is still accurate.'
-  );
+  return {
+    explanation:
+      'IBM watsonx did not return a usable explanation for this configuration. ' +
+      'The compatibility result above is still accurate.',
+    retrievedClaims: claimsCollector.claims,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // watsonx chat API call
 // ---------------------------------------------------------------------------
 
-async function callWatsonxChat({ iamToken, messages, toolChoiceOption }) {
+async function callWatsonxChat({ iamToken, messages, allowedTools, toolChoiceOption }) {
   const url = `${WATSONX_URL}/ml/v1/text/chat?version=2024-05-31`;
   const body = {
     model_id: MODEL_ID,
     project_id: WATSONX_PROJECT_ID,
     messages,
-    tools: TOOLS,
+    // allowedTools is the per-round subset — the model only sees tools it may call.
+    tools: allowedTools,
     // tool_choice_option is IBM's supported field for controlling tool use.
     tool_choice_option: toolChoiceOption,
     max_tokens: 400,

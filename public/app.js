@@ -215,8 +215,20 @@ async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Explain request failed.');
-    renderMarkdown(data.explanation, panelEl);
+
+    panelEl.textContent = '';
     panelEl.className = 'watsonx-panel';
+
+    const explanationDiv = document.createElement('div');
+    explanationDiv.className = 'watsonx-explanation';
+    renderMarkdown(data.explanation, explanationDiv);
+    panelEl.append(explanationDiv);
+
+    // Render the evidence drawer only when the agent actually retrieved claims.
+    const claims = Array.isArray(data.retrievedClaims) ? data.retrievedClaims : [];
+    if (claims.length > 0) {
+      panelEl.append(createEvidenceDrawer(claims));
+    }
   } catch (error) {
     panelEl.textContent = error.message || 'IBM watsonx could not be reached.';
     panelEl.className = 'watsonx-panel error';
@@ -224,6 +236,76 @@ async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
     buttonEl.disabled = false;
     buttonEl.innerHTML = '<span class="watsonx-badge">IBM watsonx</span> Re-explain';
   }
+}
+
+/**
+ * Returns true only for valid https: URLs with a non-empty hostname.
+ * Uses URL parsing rather than a string prefix check so malformed inputs
+ * (e.g. "https://" with no host, or other schemes) are always rejected.
+ */
+function isSafeHttpsUrl(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Builds a collapsible <details> drawer that shows the exact source claims
+ * the agent retrieved via search_source_claims during the agentic loop.
+ */
+function createEvidenceDrawer(claims) {
+  const details = document.createElement('details');
+  details.className = 'evidence-drawer';
+
+  const summary = document.createElement('summary');
+  summary.className = 'evidence-drawer-summary';
+  summary.textContent = `Evidence retrieved by IBM watsonx (${claims.length} claim${claims.length === 1 ? '' : 's'})`;
+  details.append(summary);
+
+  const list = document.createElement('ul');
+  list.className = 'evidence-drawer-list';
+
+  for (const claim of claims) {
+    const item = document.createElement('li');
+    item.className = 'evidence-drawer-item';
+
+    const fieldSpan = document.createElement('span');
+    fieldSpan.className = 'evidence-drawer-field';
+    fieldSpan.textContent = claim.field;
+
+    const valueSpan = document.createElement('span');
+    valueSpan.className = 'evidence-drawer-value';
+    valueSpan.textContent = claim.value;
+
+    const metaSpan = document.createElement('span');
+    metaSpan.className = 'evidence-drawer-meta';
+
+    // Only render a live link for valid https: URLs with a hostname.
+    if (isSafeHttpsUrl(claim.sourceUrl)) {
+      const link = document.createElement('a');
+      link.href = claim.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = 'Source';
+      metaSpan.append(`Verified ${claim.verifiedAt} · `, link);
+    } else {
+      metaSpan.append(`Verified ${claim.verifiedAt}`);
+    }
+
+    const summaryText = document.createElement('span');
+    summaryText.className = 'evidence-drawer-summary-text';
+    summaryText.textContent = claim.summary;
+
+    item.append(fieldSpan, valueSpan, metaSpan, summaryText);
+    list.append(item);
+  }
+
+  details.append(list);
+  return details;
 }
 
 function createResultCard(result, requirements) {
@@ -272,14 +354,22 @@ function createResultCard(result, requirements) {
   evidenceList.className = 'evidence-list';
   for (const source of result.sourceClaims.slice(0, 6)) {
     const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = source.sourceUrl;
-    link.target = '_blank';
-    link.rel = 'noreferrer';
-    link.textContent = source.value;
+    // Only render a live link for valid https: URLs with a hostname.
+    if (isSafeHttpsUrl(source.sourceUrl)) {
+      const link = document.createElement('a');
+      link.href = source.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = source.value;
+      item.append(link);
+    } else {
+      const valueSpan = document.createElement('span');
+      valueSpan.textContent = source.value;
+      item.append(valueSpan);
+    }
     const meta = document.createElement('span');
     meta.textContent = `Verified ${source.verifiedAt} · ${source.summary}`;
-    item.append(link, meta);
+    item.append(meta);
     evidenceList.append(item);
   }
   evidence.append(evidenceTitle, evidenceList);

@@ -73,8 +73,16 @@ const server = createServer(async (request, response) => {
       const requirements = normalizeRequirements(clientRequirements);
 
       const decision = evaluateConfiguration({ laptop, dock, monitor, requirements });
-      const explanation = await explainConfiguration({ configurationId, decision });
-      return sendJson(response, 200, { configurationId, explanation });
+
+      // Guard: the config ID the client sent must match what the engine computed.
+      if (configurationId !== decision.id) {
+        return sendJson(response, 400, {
+          error: `configurationId "${configurationId}" does not match the resolved decision ID "${decision.id}".`,
+        });
+      }
+
+      const { explanation, retrievedClaims } = await explainConfiguration({ configurationId, decision });
+      return sendJson(response, 200, { configurationId, explanation, retrievedClaims });
     }
 
     if (request.method === 'GET') {

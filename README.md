@@ -4,10 +4,11 @@ A small, transparent decision-support prototype for people choosing a compatible
 
 The prototype does not claim live prices, stock, or universal compatibility. It works only with a deliberately small, reviewed demo catalog. It separates two responsibilities:
 
-- **Assistant layer:** turns a user's plain-language goal into visible, editable requirements and explains the result.
+- **Requirement parser:** uses deterministic text patterns to infer a limited set of visible, editable requirements from the user's plain-language goal.
+- **IBM watsonx.ai layer:** can explain an already-computed result and retrieve relevant source claims from the selected setup.
 - **Compatibility engine:** applies deterministic checks to known, source-backed specifications.
 
-The user always sees the evidence, can change priorities, and makes the final purchase decision.
+The interface shows curated source claims alongside product facts. The AI explanation has a separate drawer showing claims it retrieved. Users can change priorities and make the final purchase decision.
 
 ## Run locally
 
@@ -40,7 +41,7 @@ After a compatibility check, each result card shows an **Explain with IBM watson
 
 2. Open `.env` and paste your IBM Cloud API key after `WATSONX_API_KEY=`. Generate one at <https://cloud.ibm.com/iam/apikeys>.
 
-3. The `WATSONX_PROJECT_ID` and `WATSONX_URL` values in `.env.example` are already set for this project.
+3. Set `WATSONX_PROJECT_ID` to your watsonx.ai project ID and confirm `WATSONX_URL` matches your project region.
 
 4. Restart the server (`npm start`). Without a key the button returns a configuration-needed message; the compatibility result is unaffected.
 
@@ -48,7 +49,8 @@ After a compatibility check, each result card shows an **Explain with IBM watson
 
 ### Boundaries of the AI layer
 
-- Uses only the two server-side tools (`get_decision`, `get_source_claims`) to ground its answer in catalog facts.
+
+- Uses only the two server-side tools (`get_decision`, `search_source_claims`) to ground its answer in catalog facts.
 - Maximum three tool-call rounds per request.
 - Tool names are validated server-side; unknown tool names return an error, not a hallucinated result.
 - If the IBM IAM token exchange or watsonx API call fails, the endpoint returns a clear error message — it never fabricates an AI answer.
@@ -81,6 +83,7 @@ public/                 Browser interface
 src/catalog.mjs         Curated demo catalog and source claims
 src/requirements.mjs    Requirement normalization and clarification logic
 src/compatibility.mjs   Deterministic compatibility engine
+src/retrieval.mjs       Deterministic claim retrieval (limited RAG over sourceClaims)
 src/watsonx.mjs         IBM watsonx.ai agentic explanation layer (server-side only)
 .env.example            Non-secret config template — copy to .env and add your key
 tests/                  Rule and requirement tests
@@ -88,17 +91,8 @@ docs/bob-sessions/      Exported IBM Bob task-session reports
 docs/bob-screenshots/   Screenshots showing meaningful Bob use
 ```
 
-## IBM Bob evidence plan
+## IBM Bob use and evidence
 
-Use IBM Bob for real development tasks, then export the corresponding task-session reports into `docs/bob-sessions/` and add screenshots to `docs/bob-screenshots/`.
+IBM Bob IDE was used to review and develop the prototype, including the compatibility-safety review, interface changes, source-claim retrieval, and watsonx tool flow. Bob is the development environment; watsonx.ai is the optional runtime explanation service.
 
-Suggested Bob tasks:
-
-1. Review and refine the product-data schema.
-2. Implement or improve compatibility checks and unit tests.
-3. Review edge cases and "cannot verify" handling.
-4. Improve the interface and accessibility.
-5. Review the README and final technical documentation.
-6. Implement the IBM watsonx.ai agentic explanation layer.
-
-Never include keys, account information, or personal data in a Bob report or screenshot.
+The exported compatibility-safety task report is in `docs/bob-sessions/`. Add a screenshot showing substantive Bob development work to `docs/bob-screenshots/` before submission. Review all reports and screenshots for credentials, account identifiers, and unrelated personal information before sharing the repository.

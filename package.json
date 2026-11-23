@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check src/catalog.mjs && node --check src/compatibility.mjs && node --check src/requirements.mjs && node --check public/app.js"
+    "check": "node --check server.mjs && node --check src/catalog.mjs && node --check src/compatibility.mjs && node --check src/requirements.mjs && node --check src/retrieval.mjs && node --check src/watsonx.mjs && node --check public/app.js"
   },
   "engines": {
     "node": ">=20"
