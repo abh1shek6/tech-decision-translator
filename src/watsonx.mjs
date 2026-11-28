@@ -1,12 +1,21 @@
 /**
- * IBM watsonx.ai agentic explanation layer.
+ * IBM watsonx.ai layer — explanation and clarification phrasing.
  *
- * This module uses watsonx chat with function/tool calling to produce a
- * plain-language explanation of an already-computed deterministic decision.
+ * Exports:
+ *   explainConfiguration  — agentic explanation of a deterministic decision.
+ *   phraseClarifyingQuestion — rephrase a deterministic clarification question.
  *
  * The deterministic compatibility engine (src/compatibility.mjs) is the sole
- * authority for eligible / ineligible / cannot_verify status and costs.
- * This layer only explains; it cannot change those outcomes.
+ * authority for eligible / ineligible / cannot_verify status and sort order.
+ * watsonx.ai only explains and rephrases; it cannot change those outcomes.
+ *
+ * phraseClarifyingQuestion constraints (enforced by system prompt):
+ *   - The model may only rephrase the provided question in plain language.
+ *   - It must NOT answer the question, infer a value, or suggest a default.
+ *   - It must NOT set or imply any requirement field.
+ *   - Choice labels and machine values remain outside the model's control.
+ *   - If the rephrased text cannot be validated (not one concise question or
+ *     it appears to recommend an answer), the deterministic fallback is used.
  *
  * WATSONX_API_KEY is loaded from the local .env file and never leaves
  * the server process. It is never logged, returned to the browser, or included
@@ -37,6 +46,107 @@ const MAX_ROUNDS = 3;
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+/**
+ * Returns a rephrased version of a deterministic clarification question,
+ * phrased by IBM watsonx.ai in plain helpdesk language.
+ *
+ * Strictly enforced constraints (see PHRASE_SYSTEM_PROMPT):
+ *  - The model may ONLY rephrase the question. It must NOT answer it.
+ *  - It must NOT infer, suggest, or imply any value for the missing field.
+ *  - If watsonx is unavailable or the rephrased text fails validation,
+ *    the original deterministic question text is returned unchanged.
+ *
+ * @param {{ field: string, question: string, options: string[], values: string[] }} clarifyingQuestion
+ * @returns {Promise<{ field: string, question: string, options: string[], values: string[], phrasingSource: 'watsonx'|'deterministic' }>}
+ */
+export async function phraseClarifyingQuestion(clarifyingQuestion) {
+  // Always preserve field / options / values — only the question text may change.
+  const fallback = { ...clarifyingQuestion, phrasingSource: 'deterministic' };
+
+  if (!WATSONX_API_KEY) return fallback;
+
+  let iamToken;
+  try {
+    iamToken = await fetchIamToken(WATSONX_API_KEY);
+  } catch (error) {
+    console.error('[watsonx:phrase] IAM token exchange failed:', error.message);
+    return fallback;
+  }
+
+  try {
+    const messages = [
+      { role: 'system', content: PHRASE_SYSTEM_PROMPT },
+      {
+        role: 'user',
+        content:
+          `Rephrase this neutral IT helpdesk question in plain, friendly language. ` +
+          `Ask for the same missing detail. Do not answer it, recommend an option, ` +
+          `give an example value, or introduce choices. The interface presents ` +
+          `the allowed choices separately. Return one question only, ending in a question mark.\n\n` +
+          `Question: ${clarifyingQuestion.question}`,
+      },
+    ];
+
+    const response = await callWatsonxChat({
+      iamToken,
+      messages,
+      allowedTools: [],
+      toolChoiceOption: 'none',
+    });
+
+    const content = response?.choices?.[0]?.message?.content ?? '';
+    const rephrased = content.trim();
+
+    if (!isSafeClarifyingRephrase(clarifyingQuestion, rephrased)) {
+      console.error('[watsonx:phrase] Rephrased text failed question-only validation.');
+      return fallback;
+    }
+
+    return { ...clarifyingQuestion, question: rephrased, phrasingSource: 'watsonx' };
+  } catch (error) {
+    console.error('[watsonx:phrase] Phrasing call failed:', error.message);
+    return fallback;
+  }
+}
+
+/**
+ * Accept only a single concise question. Structured choices and values stay
+ * with the deterministic intake; the model receives no choice labels or
+ * machine values and cannot submit an answer.
+ */
+export function isSafeClarifyingRephrase(clarifyingQuestion, text) {
+  if (typeof text !== 'string') return false;
+  const question = text.trim();
+  if (question.length < 10 || question.length > 220) return false;
+  if (/[\r\n]/.test(question) || !/^\s*[^?]+\?\s*$/.test(question)) return false;
+
+  const normalizedQuestion = question.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (/[.!]/.test(question)) return false;
+  const exactOption = (clarifyingQuestion.options || []).some((option) => {
+    const normalizedOption = option.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    return normalizedQuestion === normalizedOption;
+  });
+  if (exactOption) return false;
+
+  // These are answer-like statements, rather than neutral questions. Keep the
+  // blocklist small so ordinary language such as “what should I prioritize?”
+  // is not mistaken for a recommendation.
+  return !/\b(?:i recommend|i suggest|you should choose|the best option is|the default is|i would pick)\b/i.test(question);
+}
+
+/** System prompt for the clarification-phrasing call. */
+const PHRASE_SYSTEM_PROMPT = `You are an IT helpdesk assistant helping to phrase a clarifying question.
+
+Your only job is to rephrase the question you are given in plain, friendly language suitable for an IT helpdesk conversation. You must follow these rules strictly:
+
+1. You may ONLY rephrase the question. Do NOT answer it.
+2. Do NOT suggest, imply, infer, or state any value for the missing field.
+3. Do NOT suggest a default, a recommendation, or what the user should choose.
+4. Do not add examples, answer options, or product-specific facts.
+5. Return one short question ending with a question mark. Do not add a preamble or explanation.
+
+If you cannot rephrase without implying an answer, return the original question unchanged.`;
 
 /**
  * Returns { explanation: string, retrievedClaims: Claim[] } for a single
@@ -388,17 +498,19 @@ async function runAgenticLoop({ iamToken, configurationId, decision }) {
 
 async function callWatsonxChat({ iamToken, messages, allowedTools, toolChoiceOption }) {
   const url = `${WATSONX_URL}/ml/v1/text/chat?version=2024-05-31`;
+  // The watsonx API rejects an empty tools array — omit tools/tool_choice_option
+  // entirely when no tools are needed (e.g. the phrasing call).
   const body = {
     model_id: MODEL_ID,
     project_id: WATSONX_PROJECT_ID,
     messages,
-    // allowedTools is the per-round subset — the model only sees tools it may call.
-    tools: allowedTools,
-    // tool_choice_option is IBM's supported field for controlling tool use.
-    tool_choice_option: toolChoiceOption,
     max_tokens: 400,
     temperature: 0.1,
   };
+  if (allowedTools && allowedTools.length > 0) {
+    body.tools = allowedTools;
+    body.tool_choice_option = toolChoiceOption;
+  }
 
   const response = await fetch(url, {
     method: 'POST',

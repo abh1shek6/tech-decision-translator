@@ -1,13 +1,13 @@
 {
-  "name": "evidence-first-tech-decision-translator",
+  "name": "it-helpdesk-peripheral-advisor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A source-backed laptop, dock, and monitor compatibility prototype.",
+  "description": "A source-backed IT helpdesk advisor for approved laptop, dock, and monitor setups.",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check src/catalog.mjs && node --check src/compatibility.mjs && node --check src/requirements.mjs && node --check src/retrieval.mjs && node --check src/watsonx.mjs && node --check public/app.js"
+    "check": "node --check server.mjs && node --check src/catalog.mjs && node --check src/compatibility.mjs && node --check src/requirements.mjs && node --check src/retrieval.mjs && node --check src/watsonx.mjs && node --check public/app.js && node --check tests/compatibility.test.mjs && node --check tests/requirements.test.mjs && node --check tests/watsonx.test.mjs"
   },
   "engines": {
     "node": ">=20"

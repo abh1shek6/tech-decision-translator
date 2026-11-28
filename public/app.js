@@ -1,48 +1,95 @@
-const form = document.querySelector('#decision-form');
-const laptopSelect = document.querySelector('#laptopId');
-const resultsSection = document.querySelector('#results');
-const resultSummary = document.querySelector('#result-summary');
-const resultList = document.querySelector('#result-list');
-const interpretation = document.querySelector('#interpretation');
-const clarifyingQuestions = document.querySelector('#clarifying-questions');
-const formMessage = document.querySelector('#form-message');
-const submitButton = form.querySelector('button[type="submit"]');
+/**
+ * IT Helpdesk Peripheral Advisor — browser application.
+ *
+ * Design rules mirrored from the server:
+ *  - No requirement is assumed: every field must be explicitly set.
+ *  - If the server returns needsClarification:true, the clarification panel
+ *    is shown and NO results are rendered.
+ *  - Preset scenarios provide COMPLETE explicit inputs — they never rely on defaults.
+ *  - Eligible results are ordered by the user's explicit sortPriority.
+ *    sortRationale (not a numeric score) is shown for each eligible result.
+ *  - AI cannot change compatibility status or sort order.
+ */
 
-let catalog;
+// ---------------------------------------------------------------------------
+// DOM references
+// ---------------------------------------------------------------------------
+
+const form              = document.querySelector('#intake-form');
+const laptopSelect      = document.querySelector('#laptopId');
+const resultsSection    = document.querySelector('#results');
+const resultSummary     = document.querySelector('#result-summary');
+const resultList        = document.querySelector('#result-list');
+const interpretation    = document.querySelector('#interpretation');
+const formMessage       = document.querySelector('#form-message');
+const submitButton      = document.querySelector('#submit-btn');
+const intakeStatus      = document.querySelector('#intake-status');
+const clarSection       = document.querySelector('#clarification-section');
+const clarQuestion      = document.querySelector('#clarification-question');
+const clarOptions       = document.querySelector('#clarification-options');
+
+// ---------------------------------------------------------------------------
+// Demo scenarios — COMPLETE explicit inputs; no defaults relied upon.
+// Each scenario fully sets every decision-critical field so the advisor
+// proceeds directly to results without asking clarifying questions.
+// ---------------------------------------------------------------------------
 
 const scenarios = {
   dual4k: {
-    description: 'I need a desk setup for coding with two 4K monitors, reliable charging, and a maximum accessory budget of $1,500.',
+    description: 'Employee needs dual 4K monitors at 60 Hz for video editing and data analysis. Approved accessory budget $1,500. Dock must charge the laptop.',
     laptopId: 'macbook-pro-m4-14',
     monitorCount: '2',
     minResolution: '4k',
     minRefreshHz: '60',
     maxAccessoryBudgetUsd: '1500',
     needsReliableCharging: true,
+    sortPriority: 'balanced',
+    scenarioLabel: 'Dual 4K workstation (MacBook Pro M4)',
   },
-  gaming: {
-    description: 'I have one external screen and want QHD at 144 Hz for gaming and regular work. Keep the accessories below $700.',
+  'windows-office': {
+    description: 'Employee on a Windows ThinkPad needs one QHD monitor for office productivity. Budget $800. Standard 60 Hz refresh rate is fine. Dock must charge the laptop.',
+    laptopId: 'lenovo-thinkpad-x1-carbon-gen12',
+    monitorCount: '1',
+    minResolution: 'qhd',
+    minRefreshHz: '60',
+    maxAccessoryBudgetUsd: '800',
+    needsReliableCharging: true,
+    sortPriority: 'cost',
+    scenarioLabel: 'Windows office setup (ThinkPad X1 Carbon)',
+  },
+  highRefresh: {
+    description: 'Employee needs one QHD monitor at 144 Hz for fast-paced data dashboards. Accessories budget $700. Dock charging required.',
     laptopId: 'macbook-pro-m4-14',
     monitorCount: '1',
     minResolution: 'qhd',
     minRefreshHz: '144',
     maxAccessoryBudgetUsd: '700',
     needsReliableCharging: true,
+    sortPriority: 'display',
+    scenarioLabel: 'High-refresh display (MacBook Pro M4)',
   },
   unsupported: {
-    description: 'I want two external QHD monitors from my MacBook Air for study and coding, with a $700 accessory budget.',
+    description: 'Employee on a MacBook Air M3 wants two QHD monitors for study and coding. Budget $700. Dock charging required.',
     laptopId: 'macbook-air-m3-13',
     monitorCount: '2',
     minResolution: 'qhd',
     minRefreshHz: '60',
     maxAccessoryBudgetUsd: '700',
     needsReliableCharging: true,
+    sortPriority: 'cost',
+    scenarioLabel: 'MacBook Air M3 — dual-display (expected: not eligible)',
   },
 };
 
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+
+let catalog = null;
+
 initialize().catch((error) => {
   console.error(error);
-  formMessage.textContent = 'The demo catalog could not load. Restart the local server and try again.';
+  formMessage.textContent = 'The company catalog could not load. Restart the local server and try again.';
 });
 
 async function initialize() {
@@ -50,12 +97,12 @@ async function initialize() {
   if (!response.ok) throw new Error('Catalog request failed.');
   catalog = await response.json();
   populateLaptopOptions();
-  applyScenario('dual4k');
+  updateIntakeStatus();
 }
 
 function populateLaptopOptions() {
   laptopSelect.innerHTML = '';
-  const placeholder = new Option('Choose a supported laptop', '');
+  const placeholder = new Option('— choose laptop —', '');
   placeholder.disabled = true;
   laptopSelect.add(placeholder);
   for (const laptop of catalog.laptops) {
@@ -63,9 +110,37 @@ function populateLaptopOptions() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Scenario loader
+// ---------------------------------------------------------------------------
+
 document.querySelectorAll('[data-scenario]').forEach((button) => {
   button.addEventListener('click', () => applyScenario(button.dataset.scenario));
 });
+
+function applyScenario(name) {
+  const scenario = scenarios[name];
+  if (!scenario) return;
+  for (const [field, value] of Object.entries(scenario)) {
+    if (field === 'scenarioLabel') continue;
+    const element = form.elements.namedItem(field);
+    if (!element) continue;
+    if (element.type === 'checkbox') {
+      element.checked = Boolean(value);
+    } else {
+      element.value = value;
+    }
+  }
+  formMessage.textContent = `Loaded scenario: ${scenario.scenarioLabel || name}`;
+  // Hide any previous results when a new scenario is loaded.
+  resultsSection.hidden = true;
+  clarSection.hidden = true;
+  updateIntakeStatus();
+}
+
+// ---------------------------------------------------------------------------
+// Form events
+// ---------------------------------------------------------------------------
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -73,107 +148,264 @@ form.addEventListener('submit', async (event) => {
 });
 
 document.querySelector('#change-priorities').addEventListener('click', () => {
+  resultsSection.hidden = true;
+  clarSection.hidden = true;
   form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.querySelector('#minResolution').focus();
+  form.querySelector('#laptopId').focus();
 });
 
-function applyScenario(name) {
-  const scenario = scenarios[name];
-  if (!scenario) return;
-  for (const [field, value] of Object.entries(scenario)) {
-    const element = form.elements.namedItem(field);
-    if (!element) continue;
-    if (element.type === 'checkbox') {
-      element.checked = value;
-    } else {
-      element.value = value;
-    }
+// Update the intake status indicator whenever any form control changes.
+form.addEventListener('change', updateIntakeStatus);
+form.addEventListener('input', updateIntakeStatus);
+
+// ---------------------------------------------------------------------------
+// Intake status indicator
+// ---------------------------------------------------------------------------
+
+function updateIntakeStatus() {
+  const values = readFormValues();
+  const missing = [];
+
+  if (!values.laptopId)                 missing.push('Laptop');
+  if (!values.monitorCount)             missing.push('Monitor count');
+  if (!values.minResolution)            missing.push('Resolution');
+  if (!values.minRefreshHz)             missing.push('Refresh rate');
+  if (!values.maxAccessoryBudgetUsd)    missing.push('Budget');
+  if (values._chargingUnchecked)        missing.push('Charging preference');
+  if (!values.sortPriority)             missing.push('Sort priority');
+
+  intakeStatus.hidden = false;
+  if (missing.length === 0) {
+    intakeStatus.className = 'intake-status intake-complete';
+    intakeStatus.textContent = '✓ All required fields are set — ready to check setups.';
+  } else {
+    intakeStatus.className = 'intake-status intake-incomplete';
+    intakeStatus.textContent = `Fields not yet set: ${missing.join(', ')}. The advisor will ask for these.`;
   }
-  formMessage.textContent = `Loaded: ${document.querySelector(`[data-scenario="${name}"]`).textContent}.`;
 }
 
-async function runRecommendation() {
-  const values = Object.fromEntries(new FormData(form));
-  const payload = {
-    ...values,
-    needsReliableCharging: form.elements.needsReliableCharging.checked,
-  };
+// ---------------------------------------------------------------------------
+// Recommendation flow
+// ---------------------------------------------------------------------------
 
-  if (!payload.laptopId) {
-    formMessage.textContent = 'Choose a laptop from the supported demo catalog before checking a setup.';
-    laptopSelect.focus();
-    return;
-  }
+async function runRecommendation() {
+  const values = readFormValues();
 
   submitButton.disabled = true;
-  formMessage.textContent = 'Checking the catalog against your stated requirements…';
+  formMessage.textContent = 'Checking the company catalog…';
 
   try {
     const response = await fetch('/api/recommend', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(values),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'The recommendation request failed.');
-    renderResults(data);
-    resultsSection.hidden = false;
-    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    formMessage.textContent = 'Compatibility check complete.';
+    if (!response.ok) throw new Error(data.error || 'The request failed.');
+
+    if (data.needsClarification) {
+      renderClarification(data);
+    } else {
+      renderResults(data);
+    }
   } catch (error) {
     console.error(error);
-    formMessage.textContent = error.message || 'Something went wrong while checking the setup.';
+    formMessage.textContent = error.message || 'Something went wrong. Try again.';
   } finally {
     submitButton.disabled = false;
   }
 }
 
+/**
+ * Reads all form values, including an explicit _chargingUnchecked flag
+ * to distinguish "not set" from "checked=false".
+ */
+function readFormValues() {
+  const values = Object.fromEntries(new FormData(form));
+  const chargingEl = form.elements.namedItem('needsReliableCharging');
+
+  // FormData omits unchecked checkboxes; we need to distinguish:
+  //   - checkbox not yet interacted with (indeterminate/initial state) → absent
+  //   - checkbox explicitly unchecked → needsReliableCharging: false
+  //   - checkbox explicitly checked → needsReliableCharging: true
+  if (chargingEl.checked) {
+    values.needsReliableCharging = true;
+  } else if (chargingEl.dataset.explicitlySet === 'true') {
+    values.needsReliableCharging = false;
+  } else {
+    // Not yet explicitly set — omit so the server treats it as missing.
+    delete values.needsReliableCharging;
+    values._chargingUnchecked = true;
+  }
+
+  return values;
+}
+
+// Mark the charging checkbox as explicitly set once the user interacts with it.
+form.elements.namedItem('needsReliableCharging').addEventListener('change', function () {
+  this.dataset.explicitlySet = 'true';
+  updateIntakeStatus();
+});
+
+// ---------------------------------------------------------------------------
+// Clarification rendering
+// ---------------------------------------------------------------------------
+
+function renderClarification(data) {
+  // Show clarification panel, hide results.
+  clarSection.hidden = false;
+  resultsSection.hidden = true;
+
+  const q = data.nextQuestion;
+  if (!q) {
+    clarSection.hidden = true;
+    return;
+  }
+
+  clarQuestion.textContent = q.question;
+  // Show a small label indicating whether watsonx phrased the question.
+  const clarNote = document.querySelector('.clarification-note');
+  if (clarNote) {
+    clarNote.textContent = q.phrasingSource === 'watsonx'
+      ? 'Question phrased by IBM watsonx.ai. Answer the question above, then click Check approved setups again — or fill in the form field directly.'
+      : 'Answer the question above, then click Check approved setups again — or fill in the form field directly.';
+  }
+  clarOptions.innerHTML = '';
+
+  if (Array.isArray(q.options) && q.options.length > 0) {
+    for (let i = 0; i < q.options.length; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clarification-option-btn';
+      btn.textContent = q.options[i];
+      const value = q.values[i];
+      btn.addEventListener('click', () => applyAnswer(q.field, value));
+      clarOptions.append(btn);
+    }
+  } else {
+    // Free-text answer field (e.g., budget)
+    const wrapper = document.createElement('div');
+    wrapper.className = 'clarification-freetext';
+    const input = document.createElement('input');
+    input.type = q.field === 'maxAccessoryBudgetUsd' ? 'number' : 'text';
+    input.placeholder = q.field === 'maxAccessoryBudgetUsd' ? 'Enter amount in USD (e.g. 1000)' : 'Enter value';
+    input.className = 'clarification-input';
+    input.min = '100';
+    input.max = '3000';
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'primary-button';
+    applyBtn.textContent = 'Apply';
+    applyBtn.addEventListener('click', () => {
+      if (input.value.trim()) applyAnswer(q.field, input.value.trim());
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim()) applyAnswer(q.field, input.value.trim()); }
+    });
+    wrapper.append(input, applyBtn);
+    clarOptions.append(wrapper);
+    input.focus();
+  }
+
+  const remaining = data.remainingQuestions || 0;
+  formMessage.textContent = remaining > 1
+    ? `${remaining} more details needed before options can be shown.`
+    : 'One more detail needed before options can be shown.';
+
+  clarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * Apply a user answer to the matching form field, then re-run the recommendation.
+ */
+function applyAnswer(field, value) {
+  const element = form.elements.namedItem(field);
+  if (!element) return;
+
+  if (element.type === 'checkbox') {
+    element.checked = (value === 'true' || value === true);
+    element.dataset.explicitlySet = 'true';
+  } else {
+    element.value = value;
+  }
+  updateIntakeStatus();
+  runRecommendation();
+}
+
+// ---------------------------------------------------------------------------
+// Results rendering
+// ---------------------------------------------------------------------------
+
 function renderResults(data) {
+  clarSection.hidden = true;
   renderInterpretation(data);
-  renderClarifyingQuestions(data.clarifyingQuestions);
 
   if (data.error) {
     resultSummary.textContent = data.error;
     resultList.innerHTML = '';
+    resultsSection.hidden = false;
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    formMessage.textContent = data.error;
     return;
   }
 
-  const eligible = data.results.filter((result) => result.status === 'eligible');
-  const cannotVerify = data.results.filter((result) => result.status === 'cannot_verify');
-  const ineligible = data.results.filter((result) => result.status === 'ineligible');
+  const eligible     = Array.isArray(data.eligible)     ? data.eligible     : [];
+  const cannotVerify = Array.isArray(data.cannotVerify)  ? data.cannotVerify : [];
+  const ineligible   = Array.isArray(data.ineligible)    ? data.ineligible   : [];
+
+  const priorityLabels = { cost: 'lowest cost first', display: 'best display first', balanced: 'balanced (cost + display)' };
+  const priorityLabel = priorityLabels[data.sortPriority] || data.sortPriority || 'stated priority';
 
   resultSummary.innerHTML = '';
   const summary = document.createElement('p');
-  summary.textContent = eligible.length
-    ? `${eligible.length} setup${eligible.length === 1 ? '' : 's'} meets every selected hard constraint in this demo catalog. We also show a rejected option so you can inspect the reasoning.`
-    : 'No setup meets every selected hard constraint in this demo catalog. Review the failed checks, then change a priority or choose a different supported laptop.';
+  if (eligible.length > 0) {
+    summary.innerHTML =
+      `<strong>${eligible.length} setup${eligible.length === 1 ? '' : 's'}</strong> from the company catalog ` +
+      `meet${eligible.length === 1 ? 's' : ''} every stated hard constraint. ` +
+      `Ordered by: <strong>${priorityLabel}</strong>. ` +
+      `Ineligible options are also shown so you can inspect the specific failure reason.`;
+  } else {
+    summary.innerHTML =
+      '<strong>No setup meets every stated hard constraint</strong> in the company catalog. ' +
+      'Review the failed checks below, then adjust a requirement or choose a different laptop.';
+  }
   resultSummary.append(summary);
 
+  // Display: up to 4 eligible (ranked), up to 1 cannot_verify, up to 3 ineligible.
   const displayResults = [
-    ...eligible.slice(0, 2),
+    ...eligible.slice(0, 4),
     ...cannotVerify.slice(0, 1),
-    ...ineligible.slice(0, eligible.length ? 1 : 3),
+    ...ineligible.slice(0, eligible.length ? 2 : 4),
   ];
 
   resultList.innerHTML = '';
   for (const result of displayResults) {
-    // Pass the authoritative requirements from /api/recommend so the explain
-    // request can re-run the deterministic evaluator with the same inputs.
     resultList.append(createResultCard(result, data.requirements));
   }
+
+  resultsSection.hidden = false;
+  resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  formMessage.textContent = 'Compatibility check complete.';
 }
 
 function renderInterpretation(data) {
   interpretation.innerHTML = '';
-  const laptop = catalog.laptops.find((item) => item.id === data.requirements.laptopId);
-  const chips = [
-    laptop ? laptop.name : 'Unknown laptop',
-    `${data.requirements.monitorCount} external monitor${data.requirements.monitorCount === 1 ? '' : 's'}`,
-    formatResolution(data.requirements.minResolution),
-    `${data.requirements.minRefreshHz} Hz minimum`,
-    `${formatCurrency(data.requirements.maxAccessoryBudgetUsd)} static accessory budget`,
-    data.requirements.needsReliableCharging ? 'Preferred dock charging required' : 'Charging is optional',
-  ];
+  const req = data.requirements;
+  if (!req) return;
+
+  const laptop = catalog?.laptops.find((item) => item.id === req.laptopId);
+
+  const chips = [];
+  if (laptop) chips.push(laptop.name);
+  if (req.monitorCount !== undefined) chips.push(`${req.monitorCount} external monitor${req.monitorCount === 1 ? '' : 's'}`);
+  if (req.minResolution)              chips.push(formatResolution(req.minResolution));
+  if (req.minRefreshHz !== undefined) chips.push(`${req.minRefreshHz} Hz minimum`);
+  if (req.maxAccessoryBudgetUsd !== undefined) chips.push(`${formatCurrency(req.maxAccessoryBudgetUsd)} approved budget (synthetic)`);
+  if (req.needsReliableCharging !== undefined) {
+    chips.push(req.needsReliableCharging ? 'Dock charging required' : 'Dock charging optional');
+  }
+  const spLabels = { cost: 'Sort: lowest cost', display: 'Sort: best display', balanced: 'Sort: balanced' };
+  if (req.sortPriority && spLabels[req.sortPriority]) chips.push(spLabels[req.sortPriority]);
 
   for (const text of chips) {
     const chip = document.createElement('span');
@@ -185,20 +417,155 @@ function renderInterpretation(data) {
   const inferred = Object.keys(data.inferredFromDescription || {});
   if (inferred.length) {
     const note = document.createElement('span');
-    note.className = 'requirement-chip';
-    note.textContent = `Inferred from your description: ${inferred.join(', ')}`;
+    note.className = 'requirement-chip requirement-chip-inferred';
+    note.textContent = `Detected from description: ${inferred.join(', ')}`;
     interpretation.append(note);
   }
 }
 
-function renderClarifyingQuestions(questions = []) {
-  clarifyingQuestions.innerHTML = '';
-  for (const question of questions) {
-    const message = document.createElement('p');
-    message.textContent = `Before you buy: ${question}`;
-    clarifyingQuestions.append(message);
+// ---------------------------------------------------------------------------
+// Result card
+// ---------------------------------------------------------------------------
+
+function createResultCard(result, requirements) {
+  const card = document.createElement('article');
+  card.className = `result-card result-card-${result.status}`;
+
+  // --- Header ---
+  const header = document.createElement('div');
+  header.className = 'result-card-header';
+
+  const titleGroup = document.createElement('div');
+  const eyebrow = document.createElement('p');
+  eyebrow.className = 'eyebrow';
+  eyebrow.textContent = `${formatCurrency(result.accessoryCostUsd)} · ${result.dock.priceSnapshotLabel}`;
+
+  const title = document.createElement('h3');
+  title.textContent = `${result.dock.name} + ${result.monitorCount} × ${result.monitor.name}`;
+
+  const setupLine = document.createElement('p');
+  setupLine.className = 'setup-line';
+  setupLine.textContent = `With ${result.laptop.name}`;
+
+  titleGroup.append(eyebrow, title, setupLine);
+  header.append(titleGroup, createStatusPill(result.status));
+
+  // --- Body ---
+  const body = document.createElement('div');
+  body.className = 'result-body';
+
+  // Sort-rationale panel (eligible only)
+  if (result.status === 'eligible' && result.sortRationale) {
+    const sortPanel = document.createElement('section');
+    sortPanel.className = 'score-panel';
+    const sortTitle = document.createElement('h4');
+    sortTitle.textContent = 'Ordering rationale';
+    const sortText = document.createElement('p');
+    sortText.className = 'score-note';
+    sortText.textContent = result.sortRationale;
+    const sortNote = document.createElement('p');
+    sortNote.className = 'score-note';
+    sortNote.textContent =
+      'Order is determined by your stated priority only. AI does not influence the order.';
+    sortPanel.append(sortTitle, sortText, sortNote);
+    body.append(sortPanel);
   }
+
+  // Compatibility checks
+  const checks = document.createElement('ul');
+  checks.className = 'check-list';
+  for (const check of result.checks) {
+    const item = document.createElement('li');
+    const icon = document.createElement('span');
+    icon.className = `check-icon check-${check.status}`;
+    icon.setAttribute('aria-label', check.status);
+    icon.textContent = check.status === 'pass' ? '✓' : check.status === 'fail' ? '✗' : '?';
+    const copy = document.createElement('div');
+    const label = document.createElement('strong');
+    label.textContent = check.label;
+    const explanation = document.createElement('span');
+    explanation.textContent = ` — ${check.explanation}`;
+    copy.append(label, explanation);
+    item.append(icon, copy);
+    checks.append(item);
+  }
+
+  // Tradeoffs
+  const tradeoffs = document.createElement('section');
+  tradeoffs.className = 'tradeoff-panel';
+  const tradeoffTitle = document.createElement('h4');
+  tradeoffTitle.textContent = 'Tradeoffs and notes';
+  const tradeoffList = document.createElement('ul');
+  tradeoffList.className = 'tradeoff-list';
+  for (const tradeoff of result.tradeoffs) {
+    const item = document.createElement('li');
+    item.textContent = tradeoff;
+    tradeoffList.append(item);
+  }
+  tradeoffs.append(tradeoffTitle, tradeoffList);
+
+  // Official-source evidence
+  const evidence = document.createElement('section');
+  evidence.className = 'evidence-panel';
+  const evidenceTitle = document.createElement('h4');
+  evidenceTitle.textContent = 'Official-source evidence';
+  const evidenceList = document.createElement('ul');
+  evidenceList.className = 'evidence-list';
+  for (const source of result.sourceClaims.slice(0, 6)) {
+    const item = document.createElement('li');
+    if (isSafeHttpsUrl(source.sourceUrl)) {
+      const link = document.createElement('a');
+      link.href = source.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.textContent = source.value;
+      item.append(link);
+    } else {
+      const span = document.createElement('span');
+      span.textContent = source.value;
+      item.append(span);
+    }
+    const meta = document.createElement('span');
+    meta.textContent = ` — Verified ${source.verifiedAt} · ${source.summary}`;
+    item.append(meta);
+    evidenceList.append(item);
+  }
+  evidence.append(evidenceTitle, evidenceList);
+
+  // IBM watsonx.ai explanation row
+  const watsonxRow = document.createElement('section');
+  watsonxRow.className = 'watsonx-row';
+
+  const explainBtn = document.createElement('button');
+  explainBtn.type = 'button';
+  explainBtn.className = 'watsonx-explain-btn';
+  explainBtn.innerHTML = '<span class="watsonx-badge">IBM watsonx</span> Explain this result';
+
+  const explanationPanel = document.createElement('div');
+  explanationPanel.className = 'watsonx-panel';
+  explanationPanel.hidden = true;
+
+  const disclaimer = document.createElement('p');
+  disclaimer.className = 'watsonx-disclaimer';
+  disclaimer.textContent =
+    'AI explanation only — compatibility status and result order are determined by the deterministic engine and ' +
+    'cannot be changed by this layer. Prices shown are synthetic demo values, not real seller prices. ' +
+    'You make the final procurement decision.';
+
+  explainBtn.addEventListener('click', () =>
+    explainWithWatsonx(result, requirements, explanationPanel, explainBtn),
+  );
+
+  watsonxRow.append(explainBtn, explanationPanel, disclaimer);
+
+  body.append(checks, tradeoffs, evidence, watsonxRow);
+  card.append(header, body);
+  return card;
 }
+
+// ---------------------------------------------------------------------------
+// IBM watsonx.ai explanation
+// ---------------------------------------------------------------------------
 
 async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
   buttonEl.disabled = true;
@@ -224,7 +591,6 @@ async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
     renderMarkdown(data.explanation, explanationDiv);
     panelEl.append(explanationDiv);
 
-    // Render the evidence drawer only when the agent actually retrieved claims.
     const claims = Array.isArray(data.retrievedClaims) ? data.retrievedClaims : [];
     if (claims.length > 0) {
       panelEl.append(createEvidenceDrawer(claims));
@@ -238,25 +604,10 @@ async function explainWithWatsonx(result, requirements, panelEl, buttonEl) {
   }
 }
 
-/**
- * Returns true only for valid https: URLs with a non-empty hostname.
- * Uses URL parsing rather than a string prefix check so malformed inputs
- * (e.g. "https://" with no host, or other schemes) are always rejected.
- */
-function isSafeHttpsUrl(value) {
-  if (typeof value !== 'string') return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
-  } catch {
-    return false;
-  }
-}
+// ---------------------------------------------------------------------------
+// Evidence drawer (watsonx retrieved claims)
+// ---------------------------------------------------------------------------
 
-/**
- * Builds a collapsible <details> drawer that shows the exact source claims
- * the agent retrieved via search_source_claims during the agentic loop.
- */
 function createEvidenceDrawer(claims) {
   const details = document.createElement('details');
   details.className = 'evidence-drawer';
@@ -284,7 +635,6 @@ function createEvidenceDrawer(claims) {
     const metaSpan = document.createElement('span');
     metaSpan.className = 'evidence-drawer-meta';
 
-    // Only render a live link for valid https: URLs with a hostname.
     if (isSafeHttpsUrl(claim.sourceUrl)) {
       const link = document.createElement('a');
       link.href = claim.sourceUrl;
@@ -308,130 +658,30 @@ function createEvidenceDrawer(claims) {
   return details;
 }
 
-function createResultCard(result, requirements) {
-  const card = document.createElement('article');
-  card.className = 'result-card';
+// ---------------------------------------------------------------------------
+// Status pill
+// ---------------------------------------------------------------------------
 
-  const header = document.createElement('div');
-  header.className = 'result-card-header';
-  const titleGroup = document.createElement('div');
-  const eyebrow = document.createElement('p');
-  eyebrow.className = 'eyebrow';
-  eyebrow.textContent = `${formatCurrency(result.accessoryCostUsd)} · ${result.dock.priceSnapshotLabel}`;
-  const title = document.createElement('h3');
-  title.textContent = `${result.dock.name} + ${result.monitorCount} × ${result.monitor.name}`;
-  const setupLine = document.createElement('p');
-  setupLine.className = 'setup-line';
-  setupLine.textContent = `With ${result.laptop.name}`;
-  titleGroup.append(eyebrow, title, setupLine);
-  header.append(titleGroup, createStatusPill(result.status));
-
-  const body = document.createElement('div');
-  body.className = 'result-body';
-
-  const checks = document.createElement('ul');
-  checks.className = 'check-list';
-  for (const check of result.checks) {
-    const item = document.createElement('li');
-    const icon = document.createElement('span');
-    icon.className = `check-icon check-${check.status}`;
-    icon.textContent = check.status === 'pass' ? '✓' : check.status === 'fail' ? '×' : '?';
-    const copy = document.createElement('div');
-    const label = document.createElement('strong');
-    label.textContent = check.label;
-    const explanation = document.createElement('span');
-    explanation.textContent = check.explanation;
-    copy.append(label, explanation);
-    item.append(icon, copy);
-    checks.append(item);
-  }
-
-  const evidence = document.createElement('section');
-  evidence.className = 'evidence-panel';
-  const evidenceTitle = document.createElement('h4');
-  evidenceTitle.textContent = 'Official-source evidence';
-  const evidenceList = document.createElement('ul');
-  evidenceList.className = 'evidence-list';
-  for (const source of result.sourceClaims.slice(0, 6)) {
-    const item = document.createElement('li');
-    // Only render a live link for valid https: URLs with a hostname.
-    if (isSafeHttpsUrl(source.sourceUrl)) {
-      const link = document.createElement('a');
-      link.href = source.sourceUrl;
-      link.target = '_blank';
-      link.rel = 'noreferrer';
-      link.textContent = source.value;
-      item.append(link);
-    } else {
-      const valueSpan = document.createElement('span');
-      valueSpan.textContent = source.value;
-      item.append(valueSpan);
-    }
-    const meta = document.createElement('span');
-    meta.textContent = `Verified ${source.verifiedAt} · ${source.summary}`;
-    item.append(meta);
-    evidenceList.append(item);
-  }
-  evidence.append(evidenceTitle, evidenceList);
-
-  const tradeoffs = document.createElement('section');
-  tradeoffs.className = 'tradeoff-panel';
-  const tradeoffTitle = document.createElement('h4');
-  tradeoffTitle.textContent = 'Tradeoffs to consider';
-  const tradeoffList = document.createElement('ul');
-  tradeoffList.className = 'tradeoff-list';
-  for (const tradeoff of result.tradeoffs) {
-    const item = document.createElement('li');
-    item.textContent = tradeoff;
-    tradeoffList.append(item);
-  }
-  tradeoffs.append(tradeoffTitle, tradeoffList);
-
-  const watsonxRow = document.createElement('section');
-  watsonxRow.className = 'watsonx-row';
-
-  const explainBtn = document.createElement('button');
-  explainBtn.type = 'button';
-  explainBtn.className = 'watsonx-explain-btn';
-  explainBtn.innerHTML = '<span class="watsonx-badge">IBM watsonx</span> Explain this result';
-
-  const explanationPanel = document.createElement('div');
-  explanationPanel.className = 'watsonx-panel';
-  explanationPanel.hidden = true;
-
-  const disclaimer = document.createElement('p');
-  disclaimer.className = 'watsonx-disclaimer';
-  disclaimer.textContent =
-    'AI explanation only — the compatibility decision above is determined by the deterministic engine and cannot be changed by this layer. ' +
-    'Prices shown are synthetic demo snapshots, not live seller prices. You make the final purchase decision.';
-
-  explainBtn.addEventListener('click', () =>
-    explainWithWatsonx(result, requirements, explanationPanel, explainBtn),
-  );
-
-  watsonxRow.append(explainBtn, explanationPanel, disclaimer);
-  body.append(checks, evidence, tradeoffs, watsonxRow);
-  card.append(header, body);
-  return card;
+function createStatusPill(status) {
+  const pill = document.createElement('span');
+  pill.className = `status-pill status-${status}`;
+  pill.textContent = {
+    eligible:       'Meets all stated constraints',
+    ineligible:     'Does not meet stated constraints',
+    cannot_verify:  'Cannot verify — missing catalog data',
+  }[status] || status;
+  return pill;
 }
 
-/**
- * Renders a small Markdown subset (paragraphs, unordered list items, **bold**)
- * into `container` using DOM APIs and text nodes only. Never assigns to innerHTML.
- * Plain text with no Markdown is preserved unchanged.
- *
- * Mixed blocks (prose lines and bullet lines interleaved) are handled by a
- * line-by-line state machine that flushes the current run whenever the line
- * type changes, preserving original order.
- */
+// ---------------------------------------------------------------------------
+// Markdown renderer (paragraphs, unordered lists, **bold**)
+// Never uses innerHTML — DOM APIs and text nodes only.
+// ---------------------------------------------------------------------------
+
 function renderMarkdown(text, container) {
   container.textContent = '';
-
-  // All lines across the whole text, blank lines act as run separators.
   const lines = text.split('\n');
-
-  // Current accumulator for the active run.
-  let runKind = null;   // 'para' | 'list'
+  let runKind = null;
   let runLines = [];
 
   function flushRun() {
@@ -457,15 +707,8 @@ function renderMarkdown(text, container) {
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-
-    if (!line) {
-      // Blank line — flush the current run and start fresh.
-      flushRun();
-      continue;
-    }
-
+    if (!line) { flushRun(); continue; }
     const isBullet = /^[-*]\s+/.test(line);
-
     if (isBullet) {
       if (runKind === 'para') flushRun();
       runKind = 'list';
@@ -476,16 +719,10 @@ function renderMarkdown(text, container) {
       runLines.push(line);
     }
   }
-
   flushRun();
 }
 
-/**
- * Appends inline content to `el`, splitting on **bold** markers.
- * Uses only text nodes and <strong> elements.
- */
 function appendInline(el, text) {
-  // Split on **…** pairs; odd-indexed segments are bold content.
   const parts = text.split(/\*\*(.+?)\*\*/);
   for (let i = 0; i < parts.length; i++) {
     if (!parts[i]) continue;
@@ -499,15 +736,18 @@ function appendInline(el, text) {
   }
 }
 
-function createStatusPill(status) {
-  const pill = document.createElement('span');
-  pill.className = `status-pill status-${status}`;
-  pill.textContent = {
-    eligible: 'Meets stated constraints',
-    ineligible: 'Does not meet stated constraints',
-    cannot_verify: 'Cannot verify',
-  }[status] || status;
-  return pill;
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function isSafeHttpsUrl(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 function formatCurrency(value) {

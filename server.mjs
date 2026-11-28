@@ -7,10 +7,13 @@ import { catalog, publicCatalog } from './src/catalog.mjs';
 import { enumerateConfigurations, evaluateConfiguration } from './src/compatibility.mjs';
 import {
   getClarifyingQuestions,
+  getMissingFields,
+  getNextClarifyingQuestion,
   inferRequirementsFromText,
+  isComplete,
   normalizeRequirements,
 } from './src/requirements.mjs';
-import { explainConfiguration } from './src/watsonx.mjs';
+import { explainConfiguration, phraseClarifyingQuestion } from './src/watsonx.mjs';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.join(dirname, 'public');
@@ -33,16 +36,40 @@ const server = createServer(async (request, response) => {
 
     if (request.method === 'POST' && url.pathname === '/api/recommend') {
       const body = await readJson(request);
-      const parsed = inferRequirementsFromText(body.description || '', body);
-      // The guided controls are explicit user choices. Text inference can fill
-      // in a missing detail, but it must never silently override a choice that
-      // the user has made in the form.
-      const requirements = normalizeRequirements({ ...parsed.inferred, ...body });
+
+      // Explicit guided controls take priority.  Text inference may fill in a
+      // field that the user has not set via a control, but it must never
+      // override an explicit control value.
+      const { inferred } = inferRequirementsFromText(body.description || '', {});
+      // Merge order: inferred from text first, then explicit body values win.
+      const merged = { ...inferred, ...body };
+      const requirements = normalizeRequirements(merged);
+
+      // --- Clarification gate: no results before all fields are set. ---
+      const nextQuestionRaw = getNextClarifyingQuestion(requirements);
+      if (nextQuestionRaw) {
+        // watsonx may rephrase the question in plain helpdesk language.
+        // If unavailable or phrasing fails, the deterministic text is used.
+        const nextQuestion = await phraseClarifyingQuestion(nextQuestionRaw);
+        return sendJson(response, 200, {
+          needsClarification: true,
+          requirements,
+          nextQuestion,
+          remainingQuestions: getMissingFields(requirements).length,
+          clarifyingQuestions: getClarifyingQuestions(requirements),
+          results: [],
+          eligible: [],
+          cannotVerify: [],
+          ineligible: [],
+        });
+      }
+
       const decision = enumerateConfigurations({ catalog, requirements });
       return sendJson(response, 200, {
+        needsClarification: false,
         requirements,
-        inferredFromDescription: parsed.inferred,
-        clarifyingQuestions: getClarifyingQuestions(requirements),
+        inferredFromDescription: inferred,
+        clarifyingQuestions: [],
         ...decision,
       });
     }
@@ -67,10 +94,15 @@ const server = createServer(async (request, response) => {
         return sendJson(response, 400, { error: 'Configuration ID references unknown catalog items.' });
       }
 
-      // Use the authoritative requirements sent by the client (already produced
-      // by /api/recommend's normalizeRequirements). Re-normalise to guard against
-      // tampering, but keep the user's actual resolution/refresh/budget values.
+      // Re-normalise the requirements sent by the client.
       const requirements = normalizeRequirements(clientRequirements);
+
+      // All fields must be present for a valid explain request.
+      if (!isComplete(requirements)) {
+        return sendJson(response, 400, {
+          error: 'Requirements are incomplete — an explain request requires all decision-critical fields.',
+        });
+      }
 
       const decision = evaluateConfiguration({ laptop, dock, monitor, requirements });
 
@@ -98,7 +130,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, () => {
-  console.log(`Evidence-First Tech Decision Translator is running at http://localhost:${port}`);
+  console.log(`IT Helpdesk Peripheral Advisor is running at http://localhost:${port}`);
 });
 
 async function serveStaticFile(pathname, response) {

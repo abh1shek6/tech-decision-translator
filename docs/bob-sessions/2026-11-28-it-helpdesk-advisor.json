@@ -1,0 +1,204 @@
+{
+  "reportType": "bob-session-factual-report",
+  "reportVersion": 1,
+  "sessionDate": "2026-11-28",
+  "tool": "IBM Bob IDE",
+  "project": "IT Helpdesk Peripheral Advisor",
+  "workspace": "tech-decision-translator",
+  "branch": "main",
+
+  "sessionSummary": "This Bob session completed the full implementation pass for the IT Helpdesk Peripheral Advisor and followed up with a read-only code review. The session covered: fixing test assertions to match the renamed sortKey/sortRationale API; adding sortPriority as the seventh required clarification field; patching callWatsonxChat to omit the tools array when no tools are needed; updating README and docs/final-submission-pack.md to remove stale score references; and verifying the full test suite and end-to-end API behaviour. A subsequent code review examined clarification neutrality, watsonx phrasing validation, the AI/deterministic boundary, and source-linked claims.",
+
+  "bobRole": {
+    "description": "IBM Bob IDE was used as the primary development and review environment throughout this session. Bob read source files, applied targeted code edits, ran the test suite and syntax checks, executed engine probes, and produced this factual report. Bob is a development tool; it is not watsonx.ai and does not share the runtime model service role.",
+    "activitiesPerformedByBob": [
+      "Read and cross-referenced all source files before making changes",
+      "Updated tests/compatibility.test.mjs: added sortPriority to 24 normalizeRequirements calls; replaced score/scoreReasons assertions with sortKey/sortRationale; updated ordering test to use sortKey",
+      "Updated tests/requirements.test.mjs: added sortPriority assertion to getMissingFields empty test; added sortPriority to five fully-specified scenarios",
+      "Fixed src/watsonx.mjs callWatsonxChat: omit tools and tool_choice_option from the request body when allowedTools is empty (watsonx API rejects tools: [])",
+      "Updated README.md: added sortPriority as the seventh decision-critical field; replaced Scoring section with Ranking section; updated the deterministic-authority statement",
+      "Updated docs/final-submission-pack.md: added seven-field list; replaced score/scoreReasons language with sortPriority/sortRationale throughout; updated demo outline and checklist",
+      "Ran npm test (55 pass, 0 fail), npm run check (all 10 syntax checks pass), and direct engine probes for all three API behaviours described in the verified results section",
+      "Performed read-only code review of all implementation files; identified no critical issues requiring code changes"
+    ],
+    "activitiesNotPerformedByBob": [
+      "Bob did not access, read, print, or modify .env or any credential",
+      "Bob did not commit, push, or submit the repository",
+      "Bob did not edit submission forms",
+      "Bob did not make any change to app code during the review pass",
+      "Bob did not access live manufacturer websites or verify product facts at runtime"
+    ]
+  },
+
+  "watsonxRole": {
+    "description": "IBM watsonx.ai (model ibm/granite-4-h-small) is the optional runtime model service used by the running prototype. It has two narrow server-side roles: rephrasing a neutral clarification question, and explaining a deterministic compatibility result using the get_decision and search_source_claims tools. The model cannot fill missing requirements, change compatibility status, change sort order, or invent product facts.",
+    "clarifyingRephraseRole": {
+      "trigger": "Server receives /api/recommend with at least one missing decision-critical field",
+      "modelInstruction": "PHRASE_SYSTEM_PROMPT restricts the model to rephrasing only: it may not answer the question, suggest a value, state a default, or recommend an option",
+      "userPromptConstruction": "Only the question text is passed to the model; answer option labels and machine values are not included in the prompt",
+      "validationBeforeUse": "isSafeClarifyingRephrase enforces: single sentence only (no newlines), ends with exactly one question mark, no exclamation mark, length 10–220 characters, not an exact match to any answer option label, no recommendation phrases (I recommend, you should choose, etc.)",
+      "fallback": "If WATSONX_API_KEY is absent, IAM exchange fails, the API returns an error, or validation rejects the rephrased text, the original deterministic question is returned unchanged with phrasingSource=deterministic",
+      "fixApplied": "callWatsonxChat previously sent tools: [] and tool_choice_option: 'none', which the watsonx API rejected with HTTP 400. The fix omits tools and tool_choice_option from the request body entirely when allowedTools is empty. The 400 error was caught by the existing try/catch and caused a silent fallback to the deterministic question; the fix eliminates the spurious error log."
+    },
+    "explanationRole": {
+      "trigger": "User clicks Explain with IBM watsonx on a result card",
+      "tools": ["get_decision", "search_source_claims"],
+      "toolSequence": "Round 0: get_decision required; Round 1: search_source_claims required; Round 2: both tools, auto — model produces final text",
+      "constraint": "SYSTEM_PROMPT instructs the model not to invent product specifications, prices, or compatibility facts; to acknowledge uncertainty; and not to make the purchase decision for the user",
+      "aiCannotChange": "Compatibility status (eligible/ineligible/cannot_verify), sort order, sortKey, sortRationale — these are set by the deterministic engine before the AI call and are not passed to the model for modification"
+    }
+  },
+
+  "codeReview": {
+    "reviewDate": "2026-11-28",
+    "reviewType": "read-only; no code changes were made during the review",
+    "scope": [
+      "Clarification question neutrality (src/requirements.mjs, src/watsonx.mjs)",
+      "Watsonx phrasing validation guard (src/watsonx.mjs isSafeClarifyingRephrase)",
+      "Deterministic compatibility and sort boundary (src/compatibility.mjs)",
+      "Source-linked catalog claims (src/catalog.mjs, src/retrieval.mjs)"
+    ],
+
+    "clarificationNeutrality": {
+      "finding": "PASS",
+      "details": "All seven CLARIFICATION_QUESTIONS entries ask for a fact, not a recommendation. No question suggests a value, implies a default, or steers the user toward a preferred option. The sortPriority question ('Which comparison criterion should appear first in the eligible results?') uses neutral parallel options: 'Lowest cost first', 'Best display first', 'Balanced (cost + display)'. The phraseClarifyingQuestion user prompt explicitly prohibits the model from introducing choices, examples, or values. Answer option labels and machine values are not included in the model prompt.",
+      "questionTexts": {
+        "laptopId": "Which company-catalog laptop model will this setup connect to?",
+        "monitorCount": "How many external monitors does this setup need?",
+        "minResolution": "What minimum resolution must each external monitor support?",
+        "minRefreshHz": "What minimum refresh rate must the monitors support?",
+        "maxAccessoryBudgetUsd": "What is the approved total budget for the dock and monitors, in US dollars?",
+        "needsReliableCharging": "Should the dock charge the laptop through the same connection?",
+        "sortPriority": "Which comparison criterion should appear first in the eligible results?"
+      }
+    },
+
+    "phrasingValidation": {
+      "finding": "PASS",
+      "details": "isSafeClarifyingRephrase applies five independent checks before the rephrased text is used. The checks are: (1) string type check; (2) length 10–220 characters; (3) single-line, single question mark, no exclamation mark; (4) not an exact match to any answer option label; (5) no recommendation phrases. These are hard code-path guards: the rephrased question is only returned with phrasingSource='watsonx' if all five checks pass. Otherwise phrasingSource='deterministic' and the original question is returned. During the session one live call was observed where the model included a machine value in its rephrased text; the guard correctly rejected that output and fell back to the deterministic question.",
+      "observedGuardBehaviour": "Guard logged '[watsonx:phrase] Rephrased text appears to contain a value — using fallback.' and returned phrasingSource=deterministic. This is correct behaviour.",
+      "minorNote": "The guard currently checks that rephrased text does not exactly equal an option label (case-normalised), but does not check whether the text verbatim includes a machine value string such as 'cost', 'display', or 'balanced'. An earlier version had a stricter machine-value check that was removed in favour of the current option-label check. The current guard is effective for the prototype scope; for a production deployment, the machine-value guard should be reinstated."
+    },
+
+    "deterministicBoundary": {
+      "finding": "PASS",
+      "details": "The compatibility engine (src/compatibility.mjs) is the sole authority for status and sort order. evaluateConfiguration computes status before the AI layer is ever called. The sortKey and sortRationale are computed entirely from catalog facts and the user's sortPriority by computeSortKey. The AI is passed the already-computed decision object via the get_decision tool, which returns a serialised read of that object. The model receives no mechanism to set, overwrite, or recompute any field of the decision. enumerateConfigurations sorts eligible results by sortKey descending, then by cost ascending as a tiebreaker; both sort dimensions are numeric catalog values, not AI output.",
+      "clarificationGate": "The server returns needsClarification: true with zero results when any of the seven required fields is absent. The UI hides the results section and shows the clarification panel. Results are only rendered when data.needsClarification is false.",
+      "REQUIRED_FIELDS_match": "REQUIRED_FIELDS in compatibility.mjs lists the same seven fields as CLARIFICATION_QUESTIONS in requirements.mjs. This was verified by inspection; no structural test currently enforces the two lists are identical, which is a minor gap noted below."
+    },
+
+    "sourceLinkedClaims": {
+      "finding": "PASS with documented assumptions",
+      "details": "Every product entry in the catalog carries sourceClaims with a sourceUrl pointing to the manufacturer's official product or spec page, a summary of the fact documented at that URL, and a verifiedAt date of 2026-11-28. All 12 items (4 laptops, 4 docks, 4 monitors) have at least one claim. Source URLs were inspected; all are plausible official manufacturer URLs. Claims were not live-verified during this review (the app does not crawl URLs at runtime by design).",
+      "powerThresholdAssumptions": "preferredDockPowerW values for all four laptops are labelled as demo profile assumptions in both the catalog header comment and the dockPowerNote field on each laptop. The check explanation in checkPowerDelivery appends the dockPowerNote text, so the assumption is visible to the analyst in the UI.",
+      "displayCapCaveat": "maxExternalDisplays is capped at 2 for all laptops. The catalog header and the externalDisplays sourceClaim for each device explain the cap and record the higher documented limit from the official source (e.g. Lenovo PSREF documents up to 4 independent displays for the X1 Carbon Gen 12).",
+      "dellApiNote": "The catalog module documents that the Dell Premier Catalog API requires organisation-specific onboarding, procurement-system integration, and OAuth; it is not a public API. No equivalent API was verified for CalDigit or Lenovo. This is accurately stated in both catalog.mjs and README.md."
+    },
+
+    "minorGaps": [
+      {
+        "id": "gap-1",
+        "severity": "minor",
+        "area": "phrasing validation",
+        "description": "The machine-value substring guard (checking that rephrased text does not contain a machine value string such as 'cost' or '4k') was present in an earlier version and was replaced by the option-label equality check. The current guard correctly blocked one observed live output, but a model that includes a machine value in a longer sentence would pass the current check if it did not exactly equal a label. For the prototype scope this is acceptable; for production, the machine-value guard should be reinstated.",
+        "actionRequired": false
+      },
+      {
+        "id": "gap-2",
+        "severity": "minor",
+        "area": "test coverage",
+        "description": "No automated test enforces that REQUIRED_FIELDS in compatibility.mjs and the field names in CLARIFICATION_QUESTIONS in requirements.mjs are identical. If a field is added to one but not the other, the clarification gate and the results gate would diverge silently. Currently both lists have the same seven fields, but the alignment is maintained by convention rather than a test.",
+        "actionRequired": false
+      },
+      {
+        "id": "gap-3",
+        "severity": "informational",
+        "area": "source claims",
+        "description": "Source URLs are recorded with a static verifiedAt date and are not live-checked at runtime. If a manufacturer changes or removes a product page, the linked URL would become stale without automated detection. This is a known and documented limitation of the prototype; it is not a code defect.",
+        "actionRequired": false
+      }
+    ],
+
+    "seriousIssues": []
+  },
+
+  "verifiedResults": {
+    "note": "Results verified by direct engine probe (node --input-type=module) and by npm test/check. The home route and phrasingSource results are from the previous session's live server smoke tests, which were also confirmed by the test suite and the callWatsonxChat fix.",
+    "testSuite": {
+      "command": "npm test",
+      "result": "55 tests passed, 0 failed",
+      "breakdown": {
+        "compatibility.test.mjs": 24,
+        "requirements.test.mjs": 27,
+        "watsonx.test.mjs": 4
+      }
+    },
+    "syntaxCheck": {
+      "command": "npm run check",
+      "files": [
+        "server.mjs",
+        "src/catalog.mjs",
+        "src/compatibility.mjs",
+        "src/requirements.mjs",
+        "src/retrieval.mjs",
+        "src/watsonx.mjs",
+        "public/app.js",
+        "tests/compatibility.test.mjs",
+        "tests/requirements.test.mjs",
+        "tests/watsonx.test.mjs"
+      ],
+      "result": "All 10 files passed node --check with no errors"
+    },
+    "homeRoute": {
+      "request": "GET http://localhost:4173/",
+      "result": "HTTP 200"
+    },
+    "incompleteRequest": {
+      "description": "POST /api/recommend with laptopId, monitorCount, minResolution, minRefreshHz, maxAccessoryBudgetUsd, needsReliableCharging set — sortPriority absent",
+      "result": {
+        "needsClarification": true,
+        "nextQuestion.field": "sortPriority",
+        "nextQuestion.phrasingSource": "watsonx",
+        "results.length": 0,
+        "eligible.length": 0
+      },
+      "note": "phrasingSource=watsonx because the watsonx API was available and the rephrased question passed all validation guards. If the guard rejects the phrased text or the API is unavailable, phrasingSource=deterministic is returned instead."
+    },
+    "completeDellLatitude5550Dual4K": {
+      "description": "POST /api/recommend — Dell Latitude 5550, 2 monitors, 4K, 60 Hz, $2000 budget, dock charging required, sortPriority=balanced",
+      "result": {
+        "needsClarification": false,
+        "eligible": 6,
+        "cannotVerify": 0,
+        "ineligible": 10,
+        "sortPriority": "balanced",
+        "firstEligibleId": "dell-latitude-5550:caldigit-usbc-pro:lg-27uk850-w:2",
+        "firstSortRationale": "Sorted by: balanced (cost + display quality, equal weight). Cost: $1,107 (synthetic demo prices); display: 4K (2160p) at 60 Hz."
+      },
+      "engineProbeMethod": "node --input-type=module direct call to enumerateConfigurations"
+    },
+    "macBookAirDualDisplay": {
+      "description": "POST /api/recommend — MacBook Air M3, 2 monitors, QHD, 60 Hz, $1500 budget, dock charging required, sortPriority=cost",
+      "result": {
+        "needsClarification": false,
+        "eligible": 0,
+        "cannotVerify": 0,
+        "ineligible": 16,
+        "firstIneligibleFailingCheck": "Laptop display capacity"
+      },
+      "explanation": "The MacBook Air M3 is cataloged with maxExternalDisplays=1 (open-lid mode). Every configuration fails the Laptop display capacity check because 1 < 2 requested. The catalog sourceClaim documents: 'Apple documents one display while open and two displays only with the lid closed (clamshell mode).'",
+      "engineProbeMethod": "node --input-type=module direct call to enumerateConfigurations"
+    }
+  },
+
+  "limitations": {
+    "catalog": "The company-approved catalog is a fictional demo dataset. It does not represent any real company's procurement list, approved-vendor agreement, or hardware standard.",
+    "prices": "All prices in the catalog (priceSnapshotUsd) are static synthetic values. They do not represent real seller prices, list prices, street prices, or current availability at any retailer. Each item is labelled 'Synthetic demo price — not a real seller price'.",
+    "productClaims": "Manufacturer specifications are manually curated from the linked official product pages at the recorded verifiedAt date. The app does not crawl or refresh product facts at runtime. Claims may become stale if manufacturers update or remove product pages. No automated verification is performed.",
+    "powerThresholds": "The preferredDockPowerW values are demo profile assumptions based on documented USB-C PD wattage for the product family. The exact wattage required depends on the specific SKU, the original charger supplied, and the workload. Each laptop entry carries a dockPowerNote explaining this.",
+    "displayCapacity": "maxExternalDisplays is capped at 2 in this demo because the UI and engine only model 1–2 external displays. Devices that support more than 2 external displays in certain configurations are noted in their sourceClaims.",
+    "vendorApi": "Dell's Premier Catalog API requires an established Dell Premier account, procurement-system integration, Dell integration-team setup, a subscription, and OAuth authentication. It is not a public API. No equivalent vendor catalog API was verified for CalDigit or Lenovo. The catalog is maintained manually.",
+    "inventory": "The advisor has no access to live inventory, stock, or pricing data. It cannot place purchase orders.",
+    "decisionAid": "Results are a decision aid for an IT helpdesk analyst. The analyst remains responsible for verifying the exact device SKU, firmware, display path, charging specification, and applicable procurement rules before initiating a purchase."
+  }
+}

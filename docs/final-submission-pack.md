@@ -1,57 +1,57 @@
-# Final Submission Pack — Evidence-First Tech Decision Translator
+# Project statements — IT Helpdesk Peripheral Advisor
 
-## Written problem and solution statement
+These drafts describe the current prototype. Do not submit claims about live vendor pricing, APIs, or company approval; those are not implemented.
 
-People assembling a laptop, dock, and monitor setup can struggle to tell whether the parts will work together. The key details are spread across manufacturer pages, and a mismatch in display capacity, connection type, resolution, refresh rate, or charging power can make an otherwise attractive setup unsuitable. The buyer has to translate their needs into specifications, compare those specifications across products, and decide which claims they can trust.
+## Problem and solution statement
 
-The **Evidence-First Tech Decision Translator** is a local prototype for people choosing a desk setup from a small supported catalog. A user describes the setup they need, selects or adjusts requirements, and gets a comparison of laptop, dock, and monitor combinations. A deterministic engine checks eight constraints and shows the reason for each pass, failure, or missing fact. Product specifications link to curated manufacturer source claims. Demo prices are synthetic static values, clearly labeled as such.
+IT helpdesk analysts may receive requests for a laptop, dock, and one or more monitors without all the details needed to check a proposed setup. Relevant facts such as host ports, display capacity, monitor resolution, and charging support are spread across product specifications. Guessing a missing requirement or relying on an unverified product claim can lead to a setup that does not work as expected.
 
-IBM watsonx.ai can explain a result in plain language. Its server-side tools read the deterministic decision and retrieve relevant source claims from that selected combination; the model cannot change the result or search the wider web. The prototype is deliberately limited to two laptops, three docks, and three monitors. It does not provide live prices or stock, cover arbitrary products, or make purchases. Its goal is to make a narrow compatibility decision easier to inspect and understand while leaving the final choice with the user.
+The IT Helpdesk Peripheral Advisor is a prototype for checking requests against a small, fictional company-approved catalog. It collects the laptop and the employee's explicit needs, asks one focused follow-up question when a decision-critical detail is missing, then applies deterministic compatibility checks to each configuration. Analysts can see pass, fail, and unknown checks, open the linked manufacturer evidence, compare tradeoffs, and choose whether eligible results should be ordered by cost, display capability, or a balanced sort. IBM watsonx.ai may phrase a neutral follow-up question and explain a result from the deterministic decision and retrieved catalog claims. The model cannot fill in missing requirements, change compatibility, or alter ordering.
 
-## Written technology statement (IBM Bob)
+This MVP uses synthetic prices and a manually curated demo catalog. It does not show live seller prices or inventory, integrate a procurement account, or place orders. An analyst remains responsible for checking the exact device SKU and procurement policy before making a purchase decision.
 
-The application uses a Node.js HTTP server and a vanilla HTML, CSS, and JavaScript interface. Its catalog contains two laptops, three docks, and three monitors, with structured specifications and curated manufacturer source claims. Static synthetic prices are used only to demonstrate a budget constraint.
+## Technology statement
 
-The requirement parser uses deterministic text patterns to infer a limited set of needs, such as monitor count, minimum resolution, refresh rate, and budget. The user can review and adjust the form fields. A deterministic engine then evaluates eight checks: host protocol, operating system, laptop display capacity, dock display capacity, display quality, display connection, charging power, and budget. Checks report pass, fail, or unknown; the result is marked cannot-verify if any check is unknown, otherwise ineligible if a check fails, and eligible when all checks pass.
+The prototype uses a Node.js HTTP server and a browser interface built with HTML, CSS, and JavaScript. Product specifications and source links are held in a small local catalog. A deterministic engine evaluates host connection, operating system, display limits, monitor capability, charging, and budget. Missing decision-critical inputs stop the recommendation route; the server returns one structured clarification with no results until all required inputs are explicit. Eligible configurations are ordered by the user's explicit sort preference and a deterministic sort rationale.
 
-IBM watsonx.ai (Granite 4 H Small) is an optional explanation layer. The server requires the model to call `get_decision`, then `search_source_claims`, before producing an explanation. The latter uses a zero-dependency lexical retrieval function over the source claims already attached to the selected product combination. This is a small, bounded RAG-like step; it does not discover products, ingest external pages, or provide live information. The server validates tool names and configuration IDs. IBM credentials stay in the local server-side `.env` file and are not part of the repository.
+IBM watsonx.ai is called from the server. Its chat model can rephrase a neutral clarification question; fixed answer labels and machine values remain controlled by the application. It can also explain an individual deterministic result using `get_decision` and `search_source_claims`, which searches curated manufacturer claims stored in the catalog. This is small local evidence retrieval, not live web search or a vector RAG system. Model output never sets requirements, product facts, compatibility status, or ordering. If the model is not configured or returns unsuitable text, the app uses its deterministic follow-up question.
 
-IBM Bob IDE was used to review and develop the project, including the compatibility-safety review and implementation of the interface, retrieval, and watsonx tool flow. A Bob session report is included at `docs/bob-sessions/2026-11-17-compatibility-safety-review.json`. A Bob screenshot still needs to be added to `docs/bob-screenshots/` before submission.
+IBM Bob IDE was used as a core development component for the redesign, implementation, code review, tests, and documentation. The IBM Cloud API key is loaded from local `.env` by the server, excluded from Git, and never sent to the browser. The demo catalog is synthetic; manufacturer links support the product facts, while static prices and the fictional company approval list are not real procurement data.
 
 ## Three-minute demo outline
 
-**0:00–0:20 — Frame the problem and boundary**  
-“This prototype helps compare a laptop, dock, and monitor setup. It uses a small catalog and visible compatibility checks. It does not use live prices or make a purchase decision.”
+**0:00–0:20 — Introduce the helpdesk task**
+“This prototype checks a requested laptop, dock, and monitor setup against a small approved catalog. It asks for missing requirements instead of quietly filling them in.”
 
-**0:20–0:55 — Run a supported scenario**  
-Select **Dual 4K workspace** and run **Check compatible setups**. Point to the requirements, the eligible CalDigit TS4 plus two Dell U2723QE option, and its individual checks. Note that the $1,397 figure is a synthetic demo price snapshot.
+**0:20–0:55 — Show the clarification gate**
+Submit an incomplete request. Show that one question appears and that the results area remains empty. If the question is labeled as phrased by IBM watsonx.ai, say that the model rewrote the wording only; the buttons still provide the allowed answers. If the label says fixed question, use the fallback and do not claim the AI path was demonstrated.
 
-**0:55–1:25 — Show the source evidence**  
-Open the official-source evidence section. Show the Apple and CalDigit links and their dated claims. Explain that the catalog stores reviewed source claims, while the price is synthetic.
+**0:55–1:35 — Show an eligible setup**
+Select a complete preset and run the check. Point out the user's selected ordering priority, the visible compatibility checks, and the sort explanation. Explain that the engine determines eligibility and ordering.
 
-**1:25–2:00 — Inspect a failure**  
-Select **Unsupported dual display** and run the check. Show why the MacBook Air M3 scenario does not meet the two-display requirement in this MVP, including the SOHO dock’s one-display limit. Explain that an incompatibility is shown as a failed check rather than hidden in a single score.
+**1:35–2:10 — Show evidence and tradeoffs**
+Open the source claims and manufacturer links. Identify the synthetic price label and the analyst's responsibility to verify an exact device SKU.
 
-**2:00–2:35 — Show IBM watsonx and retrieval**  
-Click **Explain this result** on a result card. Show the plain-language explanation and expand **Evidence retrieved by IBM watsonx**. Describe the two server-side tools: one reads the deterministic decision; the other retrieves relevant source claims for that configuration. The model explains the outcome but does not set it.
+**2:10–2:35 — Show an incompatibility**
+Run the MacBook Air dual-display scenario and point to the display-capacity failure. State that the app does not override the failure with a language-model answer.
 
-**2:35–3:00 — Close with limits**  
-“This is a bounded compatibility prototype, not a product-search engine. Its catalog and price snapshots are limited, and users should verify specifications and current prices with manufacturers and sellers. The next useful expansion would be a maintained, sourced catalog—not an unbounded web-search agent.”
+**2:35–3:00 — Show the AI boundary and close**
+If watsonx is configured, ask it to explain an eligible result and show the retrieved claims. Close by stating that this prototype has no live pricing, inventory, procurement connection, or purchase action.
 
-## Submission readiness checklist
+## Verification checklist
 
-- [ ] Record the demo and upload it to a publicly accessible video destination; add the URL to the submission form.
-- [ ] Choose the required code-sharing route. The current Git `origin` points to a local Desktop folder, not a public GitHub repository; add a public repository link or submit a shared folder as permitted.
-- [ ] Add a screenshot showing substantive IBM Bob use to `docs/bob-screenshots/`; the folder currently contains only its README.
-- [x] Include the IBM Bob session report in `docs/bob-sessions/` and review it for secrets or personal information before sharing.
-- [ ] Confirm `.env` is excluded and no credentials are committed. Do not put the IBM API key in the repository or video.
-- [ ] Before recording, start the app and manually confirm the Dual 4K and Unsupported dual display scenarios, the watsonx explanation, and its evidence drawer.
-- [ ] Add the video and repository/shared-folder URLs to the final submission form.
+- [ ] Confirm `.env` is ignored by Git without displaying its contents.
+- [ ] In the browser, submit an incomplete request and confirm one question appears with no results.
+- [ ] Run a complete eligible preset and inspect checks, ordering rationale, and source links.
+- [ ] Run the MacBook Air dual-display preset and inspect its display-capacity failure.
+- [ ] If IBM watsonx is configured, check the clarification label and explain action; distinguish model output from the deterministic fallback.
+- [ ] Review all Bob reports and screenshots for private information before sharing the repository.
+- [ ] Confirm the video and public repository links separately in the program submission form; this project work does not submit that form.
 
-## Demo and data limitations
+## Boundaries
 
-- Product catalog: two laptops, three docks, three monitors.
-- Compatibility and budget results are computed locally by deterministic code.
-- Watsonx explanation requires local IBM credentials; if unavailable during recording, show the deterministic result and do not imply the AI call succeeded.
-- Prices are synthetic snapshots; there are no seller listings, inventory checks, or checkout actions.
-- `docs/bob-sessions/` and `docs/bob-screenshots/` should be reviewed for private data before the repository is made public.
+- The company catalog is fictional and the prices are synthetic.
+- Product facts link to manufacturer pages but the catalog is manually curated and not refreshed from vendor APIs.
+- Dell Premier Catalog API access requires organization-specific onboarding and procurement integration; no live catalog API is used here.
+- Compatibility and result ordering are deterministic. AI has only the narrow phrasing and explanation roles described above.
+- No personal, employee, client, or confidential data is stored or used.

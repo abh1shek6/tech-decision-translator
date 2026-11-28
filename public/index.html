@@ -3,79 +3,111 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A source-backed laptop, dock, and monitor compatibility prototype." />
-    <title>Evidence-First Tech Decision Translator</title>
+    <meta name="description" content="IT Helpdesk Peripheral Advisor — source-backed laptop, dock, and monitor recommendations from the company-approved catalog." />
+    <title>IT Helpdesk Peripheral Advisor</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <a class="skip-link" href="#decision-form">Skip to setup builder</a>
+    <a class="skip-link" href="#intake-form">Skip to setup request form</a>
 
     <header class="site-header">
-      <div class="brand-mark" aria-hidden="true">ET</div>
+      <div class="brand-mark" aria-hidden="true">HD</div>
       <div>
-        <p class="eyebrow">Evidence-first decision support</p>
-        <h1>Tech Decision Translator</h1>
+        <p class="eyebrow">IT Helpdesk · Peripheral Advisor</p>
+        <h1>Company Peripheral Advisor</h1>
       </div>
-      <p class="catalog-status"><span aria-hidden="true">●</span> Curated demo catalog</p>
+      <p class="catalog-status">
+        <span aria-hidden="true">●</span>
+        Synthetic demo catalog — not real procurement data
+      </p>
     </header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
         <div>
-          <p class="eyebrow accent">Laptop · dock · monitor compatibility</p>
-          <h2 id="hero-title">Choose a setup you can explain.</h2>
-          <p class="hero-copy">Describe what you need. The prototype turns it into visible requirements, applies transparent compatibility checks, and links every decision-critical fact to an official source.</p>
+          <p class="eyebrow accent">Helpdesk · approved peripherals</p>
+          <h2 id="hero-title">Check a requested desk setup before procurement.</h2>
+          <p class="hero-copy">
+            Enter the catalog laptop and the setup requirements you know. If something
+            important is missing, IBM watsonx.ai can phrase a follow-up question; the
+            app keeps the answer choices and compatibility decision deterministic.
+          </p>
         </div>
-        <aside class="trust-boundary" aria-label="Trust boundary">
-          <p class="eyebrow">Trust boundary</p>
-          <p>It does not claim live prices or stock, make a purchase, or guess when a source cannot verify a fact.</p>
+        <aside class="trust-boundary" aria-label="Advisor boundaries">
+          <p class="eyebrow">What this advisor does not do</p>
+          <ul class="trust-list">
+            <li>It will not guess missing requirements — it asks instead.</li>
+            <li>It does not claim live prices or current stock.</li>
+            <li>It cannot place or approve a purchase order.</li>
+            <li>It distinguishes a compatibility failure from missing evidence.</li>
+          </ul>
+          <p class="trust-note synthetic-label">
+            ⚠ All prices are synthetic demo values — not real seller prices.
+          </p>
         </aside>
       </section>
 
-      <section class="workspace" aria-label="Setup analysis workspace">
-        <form id="decision-form" class="decision-form" novalidate>
+      <!-- ==================== INTAKE FORM ==================== -->
+      <section class="workspace" aria-label="Setup request workspace">
+        <form id="intake-form" class="decision-form" novalidate>
           <div class="section-heading">
             <div>
-              <p class="eyebrow accent">Step 1</p>
-              <h2>Describe the setup</h2>
+              <p class="eyebrow accent">Step 1 — Employee request</p>
+              <h2>What does the employee need?</h2>
             </div>
-            <p>Start with a supported laptop, then set the constraints that matter.</p>
+            <p>
+              Select the employee's laptop and fill in every field. The advisor
+              will ask for any missing details before showing options.
+            </p>
           </div>
 
           <label class="full-width" for="description">
-            What are you trying to do?
-            <span>Use everyday language. The assistant highlights any constraints it can infer, but you stay in control.</span>
-            <textarea id="description" name="description" rows="4" placeholder="Example: I need a desk setup for coding with two 4K monitors, reliable charging, and a maximum accessory budget of $1,400."></textarea>
+            Describe the work and any specific requirements
+            <span>
+              State explicit requirements here. If a value is in the description
+              (e.g. "two 4K monitors at 60 Hz, budget $1,400") it will be detected
+              automatically. The advisor will ask for anything that is not covered.
+            </span>
+            <textarea
+              id="description"
+              name="description"
+              rows="3"
+              placeholder="Example: needs a dual-monitor setup for data analysis, budget approved at $1,500, 4K preferred, dock must charge the laptop."
+            ></textarea>
           </label>
 
+          <!-- Demo scenarios -->
           <div class="scenario-row" aria-label="Demo scenarios">
-            <span>Try a scenario:</span>
-            <button type="button" class="text-button" data-scenario="dual4k">Dual 4K workspace</button>
-            <button type="button" class="text-button" data-scenario="gaming">High-refresh display</button>
-            <button type="button" class="text-button" data-scenario="unsupported">Unsupported dual display</button>
+            <span>Try a helpdesk scenario:</span>
+            <button type="button" class="text-button" data-scenario="dual4k">Dual 4K workstation</button>
+            <button type="button" class="text-button" data-scenario="windows-office">Windows office setup</button>
+            <button type="button" class="text-button" data-scenario="highRefresh">High-refresh display</button>
+            <button type="button" class="text-button" data-scenario="unsupported">MacBook Air dual-display</button>
           </div>
 
           <div class="controls-grid">
             <label for="laptopId">
-              Current laptop
-              <select id="laptopId" name="laptopId" required>
-                <option value="">Loading supported laptops…</option>
+              Employee's laptop
+              <select id="laptopId" name="laptopId">
+                <option value="">— choose laptop —</option>
               </select>
             </label>
 
             <label for="monitorCount">
-              External monitors
+              External monitors required
               <select id="monitorCount" name="monitorCount">
+                <option value="">— choose count —</option>
                 <option value="1">One monitor</option>
                 <option value="2">Two monitors</option>
               </select>
             </label>
 
             <label for="minResolution">
-              Minimum resolution
+              Minimum display resolution
               <select id="minResolution" name="minResolution">
+                <option value="">— choose resolution —</option>
                 <option value="fhd">Full HD (1080p)</option>
-                <option value="qhd" selected>QHD (1440p)</option>
+                <option value="qhd">QHD (1440p)</option>
                 <option value="4k">4K (2160p)</option>
               </select>
             </label>
@@ -83,7 +115,8 @@
             <label for="minRefreshHz">
               Minimum refresh rate
               <select id="minRefreshHz" name="minRefreshHz">
-                <option value="60" selected>60 Hz</option>
+                <option value="">— choose refresh rate —</option>
+                <option value="60">60 Hz — standard office</option>
                 <option value="100">100 Hz</option>
                 <option value="144">144 Hz</option>
                 <option value="165">165 Hz</option>
@@ -91,54 +124,127 @@
             </label>
 
             <label for="maxAccessoryBudgetUsd">
-              Accessory budget (static demo prices)
-              <input id="maxAccessoryBudgetUsd" name="maxAccessoryBudgetUsd" type="number" min="100" max="3000" step="50" value="1000" />
+              Approved accessory budget (USD)
+              <span class="synthetic-label">Synthetic demo prices — not real seller prices</span>
+              <input
+                id="maxAccessoryBudgetUsd"
+                name="maxAccessoryBudgetUsd"
+                type="number"
+                min="100"
+                max="3000"
+                step="50"
+                placeholder="e.g. 1000"
+              />
             </label>
 
             <fieldset class="charging-fieldset">
-              <legend>Laptop charging</legend>
+              <legend>Dock laptop charging</legend>
               <label class="toggle-label" for="needsReliableCharging">
-                <input id="needsReliableCharging" name="needsReliableCharging" type="checkbox" checked />
-                Require the dock to meet the laptop's preferred charging threshold
+                <input id="needsReliableCharging" name="needsReliableCharging" type="checkbox" />
+                Dock must charge the laptop through the same cable
               </label>
+              <p class="field-hint" id="charging-hint">
+                Leave unchecked if the employee will use their own charger separately.
+                <strong>This field must be explicitly set before the advisor can proceed.</strong>
+              </p>
             </fieldset>
+
+            <label for="sortPriority">
+              Sort eligible options by
+              <span>How should the advisor order the passing setups?</span>
+              <select id="sortPriority" name="sortPriority">
+                <option value="">— choose priority —</option>
+                <option value="cost">Lowest cost first</option>
+                <option value="display">Best display first (resolution + refresh)</option>
+                <option value="balanced">Balanced (cost + display, equal weight)</option>
+              </select>
+            </label>
           </div>
 
+          <!-- Explicit confirmation indicator -->
+          <div id="intake-status" class="intake-status" aria-live="polite" hidden></div>
+
           <div class="form-actions">
-            <button type="submit" class="primary-button">Check compatible setups</button>
+            <button type="submit" class="primary-button" id="submit-btn">Check approved setups</button>
             <p id="form-message" role="status" aria-live="polite"></p>
           </div>
         </form>
 
-        <aside class="method-card" aria-label="How the decision is made">
-          <p class="eyebrow accent">How this prototype works</p>
+        <aside class="method-card" aria-label="How the advisor works">
+          <p class="eyebrow accent">How this advisor works</p>
           <ol>
-            <li>It makes your constraints visible.</li>
-            <li>It checks only known catalog facts.</li>
-            <li>It distinguishes a failure from missing evidence.</li>
-            <li>You review the tradeoffs and decide.</li>
+            <li><strong>Gather explicit requirements.</strong> No assumption is made for any missing field.</li>
+            <li><strong>Ask one question at a time</strong> for anything that is not set.</li>
+            <li><strong>Filter hard constraints first.</strong> Only options that pass every catalog check are shown as eligible.</li>
+            <li><strong>Order eligible options</strong> by the priority the analyst selected, with a plain-language rationale.</li>
+            <li><strong>Show fails and unknowns.</strong> Every check result is visible, including what could not be verified.</li>
+            <li><strong>Link every product fact to its official source.</strong></li>
           </ol>
-          <p class="method-note">Objective compatibility claims come from deterministic rules. The IBM watsonx.ai layer explains results and retrieves source-backed evidence — it cannot invent product facts.</p>
+          <p class="method-note">
+            Compatibility status and result order are determined by the deterministic engine.
+            IBM watsonx.ai may phrase a neutral follow-up question or explain a result from
+            retrieved source claims; it cannot choose an answer or change the decision.
+          </p>
         </aside>
       </section>
 
-      <section id="results" class="results-section" aria-live="polite" aria-label="Compatibility results" hidden>
+      <!-- ==================== CLARIFICATION PANEL ==================== -->
+      <section
+        id="clarification-section"
+        class="clarification-section"
+        aria-live="polite"
+        aria-label="Clarifying question"
+        hidden
+      >
+        <div class="clarification-card">
+          <p class="eyebrow accent">Missing information</p>
+          <p id="clarification-question" class="clarification-question"></p>
+          <div id="clarification-options" class="clarification-options"></div>
+          <p class="clarification-note">
+            Answer the question above, then click <strong>Check approved setups</strong> again —
+            or fill in the form field directly.
+          </p>
+        </div>
+      </section>
+
+      <!-- ==================== RESULTS ==================== -->
+      <section
+        id="results"
+        class="results-section"
+        aria-live="polite"
+        aria-label="Compatibility results"
+        hidden
+      >
         <div class="results-heading">
           <div>
-            <p class="eyebrow accent">Step 2</p>
-            <h2>Your evidence-backed options</h2>
+            <p class="eyebrow accent">Step 2 — Compatible options</p>
+            <h2>Approved setups for this request</h2>
           </div>
-          <button type="button" class="secondary-button" id="change-priorities">Change priorities</button>
+          <button type="button" class="secondary-button" id="change-priorities">
+            Change requirements
+          </button>
         </div>
         <div id="interpretation" class="interpretation"></div>
-        <div id="clarifying-questions" class="clarifying-questions"></div>
         <div id="result-summary" class="result-summary"></div>
         <div id="result-list" class="result-list"></div>
       </section>
     </main>
 
     <footer>
-      <p>Prototype data: manufacturer specifications plus synthetic static price snapshots. Verify a final purchase with the manufacturer and seller.</p>
+      <p>
+        <strong>Synthetic demo data.</strong>
+        Product specifications are from linked official manufacturer pages (see source links on each result).
+        All prices are static demo values — they do not represent real seller prices, list prices, or current availability.
+        Verify any purchase with the manufacturer and your procurement team.
+      </p>
+      <p class="footer-api-note">
+        Dell Catalog API note: Dell offers a Premier Catalog API for organisations with a Dell Premier page.
+        Prerequisites include an established Dell Premier account, procurement-system integration,
+        Dell integration-team setup, a subscription, and OAuth authentication
+        (<a href="https://developer.dell.com/apis/42342cfa-92ad-48f2-818c-b9922ac24e8e/versions/2.0.0" target="_blank" rel="noreferrer">developer.dell.com</a>).
+        Generic unauthenticated REST access to live Dell inventory is not publicly available. No equivalent
+        vendor API was verified for CalDigit or Lenovo. This catalog is maintained manually.
+      </p>
     </footer>
 
     <script type="module" src="/app.js"></script>
