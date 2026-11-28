@@ -48,7 +48,7 @@ const server = createServer(async (request, response) => {
       // --- Clarification gate: no results before all fields are set. ---
       const nextQuestionRaw = getNextClarifyingQuestion(requirements);
       if (nextQuestionRaw) {
-        // watsonx may rephrase the question in plain helpdesk language.
+        // watsonx may rephrase the question in plain language for a tech buyer.
         // If unavailable or phrasing fails, the deterministic text is used.
         const nextQuestion = await phraseClarifyingQuestion(nextQuestionRaw);
         return sendJson(response, 200, {
@@ -130,7 +130,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, () => {
-  console.log(`IT Helpdesk Peripheral Advisor is running at http://localhost:${port}`);
+  console.log(`Tech Product Advisor is running at http://localhost:${port}`);
 });
 
 async function serveStaticFile(pathname, response) {

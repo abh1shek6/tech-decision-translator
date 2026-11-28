@@ -1,9 +1,9 @@
 {
-  "name": "it-helpdesk-peripheral-advisor",
+  "name": "tech-product-advisor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A source-backed IT helpdesk advisor for approved laptop, dock, and monitor setups.",
+  "description": "An evidence-first tech product advisor; the current MVP checks laptop, dock, and monitor setups.",
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test",

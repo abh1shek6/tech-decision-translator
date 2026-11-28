@@ -1,8 +1,9 @@
 /**
- * Company-approved accessory catalog — synthetic demonstration data.
+ * Curated accessory catalog — synthetic demonstration data.
  *
- * IMPORTANT: This is a curated demo catalog for the IT Helpdesk Advisor
- * prototype. It represents a fictional company's approved-vendor list.
+ * IMPORTANT: This is the first supported category for the Tech Product
+ * Advisor prototype. It is not an exhaustive shopping catalog or an
+ * organization's approved-vendor list.
  *
  * Manufacturer specifications come from the linked official pages;
  * verification dates are recorded per claim.  PRICES ARE ENTIRELY SYNTHETIC
@@ -14,8 +15,8 @@
  *   documented for the product family in the linked source.  The exact
  *   wattage required depends on the specific SKU, the original charger
  *   supplied with that unit, and the workload.  A dock that meets this
- *   threshold passes the check for demo purposes; IT must confirm the actual
- *   requirement for each device before procurement.
+ *   threshold passes the check for demo purposes; buyers must confirm the
+ *   actual requirement for each device before purchase.
  *
  * External-display limits (maxExternalDisplays):
  *   This catalog caps maxExternalDisplays at 2 because the UI and
@@ -56,7 +57,7 @@ export const catalog = {
         // required depends on the specific unit and workload.  Confirm before
         // procurement.
         preferredDockPowerW: 70,
-        dockPowerNote: 'Demo assumption: 70 W is a conservative USB-C PD threshold based on Apple documentation for this family. Confirm exact unit requirement before procurement.',
+        dockPowerNote: 'Demo assumption: 70 W is a conservative USB-C PD threshold based on Apple documentation for this family. Confirm the exact unit requirement before purchase.',
         limitation:
           'A second external display is only possible with the lid closed (clamshell mode). ' +
           'Clamshell mode requires an external keyboard and mouse and is outside this demo\'s scope.',
@@ -78,7 +79,7 @@ export const catalog = {
           'charging',
           'USB-C power delivery supported; 70 W used as conservative demo profile threshold',
           'https://support.apple.com/en-us/118551',
-          'Apple documents USB-C power delivery for this family. 70 W is a conservative demo profile threshold. Confirm exact unit and workload requirement before procurement.',
+          'Apple documents USB-C power delivery for this family. 70 W is a conservative demo profile threshold. Confirm the exact unit and workload requirement before purchase.',
         ),
       ],
     },
@@ -93,9 +94,9 @@ export const catalog = {
         maxExternalDisplays: 2,
         // DEMO PROFILE ASSUMPTION: Apple lists 96 W as a fast-charge option
         // for this family.  Actual wattage required depends on the specific
-        // unit and workload.  Confirm before procurement.
+        // unit and workload. Confirm before purchase.
         preferredDockPowerW: 96,
-        dockPowerNote: 'Demo assumption: 96 W is the documented fast-charge option for this Apple family. Confirm exact unit requirement before procurement.',
+        dockPowerNote: 'Demo assumption: 96 W is the documented fast-charge option for this Apple family. Confirm the exact unit requirement before purchase.',
       },
       sourceClaims: [
         claim(
@@ -114,7 +115,7 @@ export const catalog = {
           'charging',
           '96 W documented as fast-charge option per Apple (demo profile assumption)',
           'https://support.apple.com/en-asia/121552',
-          'Apple lists 96 W as a fast-charge option for this family. Used as the demo profile threshold. Confirm exact unit and workload requirement before procurement.',
+          'Apple lists 96 W as a fast-charge option for this family. Used as the demo profile threshold. Confirm the exact unit and workload requirement before purchase.',
         ),
       ],
     },
@@ -133,10 +134,10 @@ export const catalog = {
         maxExternalDisplays: 2,
         // DEMO PROFILE ASSUMPTION: Lenovo PSREF lists 65 W USB-C PD 3.0 as the
         // documented minimum for the X1 Carbon Gen 12 family.  Actual wattage
-        // required depends on the specific SKU and workload.  IT must confirm
-        // the exact unit's charger spec before procurement.
+        // required depends on the specific SKU and workload. Buyers must
+        // confirm the exact unit's charger spec before purchase.
         preferredDockPowerW: 65,
-        dockPowerNote: 'Demo assumption: 65 W is the documented USB-C PD minimum for this family per Lenovo PSREF. Confirm exact SKU requirement before procurement.',
+        dockPowerNote: 'Demo assumption: 65 W is the documented USB-C PD minimum for this family per Lenovo PSREF. Confirm the exact SKU requirement before purchase.',
       },
       sourceClaims: [
         claim(
@@ -155,7 +156,7 @@ export const catalog = {
           'charging',
           '65 W USB-C PD 3.0 documented as family minimum per Lenovo PSREF (demo profile assumption)',
           'https://psref.lenovo.com/syspool/Sys/PDF/ThinkPad/ThinkPad_X1_Carbon_Gen_12/ThinkPad_X1_Carbon_Gen_12_Spec.PDF',
-          'Lenovo PSREF documents 65 W USB-C PD 3.0. Used as a conservative demo profile threshold. Confirm exact SKU and supplied-charger wattage before procurement.',
+          'Lenovo PSREF documents 65 W USB-C PD 3.0. Used as a conservative demo profile threshold. Confirm the exact SKU and supplied-charger wattage before purchase.',
         ),
       ],
     },
@@ -175,9 +176,9 @@ export const catalog = {
         maxExternalDisplays: 2,
         // DEMO PROFILE ASSUMPTION: Dell documents 65 W USB-C PD for this
         // family. Actual requirement depends on SKU, GPU config, and workload.
-        // IT must confirm the exact unit's charger spec before procurement.
+        // Buyers must confirm the exact unit's charger spec before purchase.
         preferredDockPowerW: 65,
-        dockPowerNote: 'Demo assumption: 65 W is the documented USB-C PD minimum for this family per Dell specs. Actual requirement depends on graphics config and workload. Confirm exact SKU requirement before procurement.',
+        dockPowerNote: 'Demo assumption: 65 W is the documented USB-C PD minimum for this family per Dell specs. Actual requirement depends on graphics config and workload. Confirm the exact SKU requirement before purchase.',
       },
       sourceClaims: [
         claim(
@@ -196,7 +197,7 @@ export const catalog = {
           'charging',
           '65 W USB-C PD documented for this family per Dell specs (demo profile assumption)',
           'https://www.dell.com/en-us/shop/dell-laptops/latitude-5550-laptop/spd/latitude-15-5550-laptop',
-          'Dell documents 65 W USB-C PD for the Latitude 5550 family. Used as a conservative demo profile threshold. Confirm exact SKU and graphics configuration before procurement.',
+          'Dell documents 65 W USB-C PD for the Latitude 5550 family. Used as a conservative demo profile threshold. Confirm the exact SKU and graphics configuration before purchase.',
         ),
       ],
     },

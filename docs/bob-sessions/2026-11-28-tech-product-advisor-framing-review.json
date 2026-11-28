@@ -1,0 +1,98 @@
+{
+  "reportType": "bob-session-factual-report",
+  "reportVersion": 1,
+  "sessionDate": "2026-11-28",
+  "tool": "IBM Bob IDE",
+  "project": "Tech Product Advisor",
+  "workspace": "tech-decision-translator",
+  "branch": "main",
+
+  "sessionSummary": "Bob performed a read-only review of the working tree following a scope correction. The product identity is Tech Product Advisor — an evidence-first advisor for people choosing technology. The working MVP explicitly supports one first category: laptop, dock, and monitor setups. IT helpdesk is one illustrative use case, not the product identity. The product-framing edits (renaming, audience broadening, removal of IT-only scope claims) were made by Codex following user direction. Bob's role in this session was read-only review of the current files and production of this report. Bob did not make any edits.",
+
+  "bobRole": {
+    "activitiesPerformedByBob": [
+      "Read public/index.html in full — examined all user-visible text for IT-only or company-approved framing",
+      "Read public/app.js (top section) — examined file comment and scenario labels",
+      "Read public/styles.css header comment",
+      "Read README.md in full — examined product identity claims and boundary statements",
+      "Read package.json — examined name and description fields",
+      "Read docs/final-submission-pack.md in full — examined all submission statements",
+      "Ran grep across .md, .html, .js, .mjs, .json, and .css files for IT-helpdesk, company-approved, employer-approved, and related terms",
+      "Ran grep across test files for IT-specific fixtures",
+      "Produced this factual report"
+    ],
+    "activitiesNotPerformedByBob": [
+      "Bob did not edit any file",
+      "Bob did not access, read, print, or modify .env or any credential",
+      "Bob did not commit, push, or submit the repository",
+      "Bob did not access live manufacturer websites"
+    ]
+  },
+
+  "framingReviewFindings": {
+    "reviewedFiles": [
+      "public/index.html",
+      "public/app.js",
+      "public/styles.css",
+      "README.md",
+      "package.json",
+      "docs/final-submission-pack.md"
+    ],
+    "excludedFromReview": [
+      "docs/bob-sessions/2026-11-28-it-helpdesk-advisor.json — historical Bob report, excluded by the task instruction",
+      "docs/bob-sessions/2026-11-17-compatibility-safety-review.json — historical Bob report, excluded by the task instruction",
+      "docs/bob-screenshots/ — not user-facing text",
+      ".env — excluded by the task instruction; not inspected"
+    ],
+    "summary": "No IT-only, helpdesk-specific, or company-approved framing was found in any reviewed file. All reviewed files use 'Tech Product Advisor' as the product identity and frame the audience as people choosing technology. The MVP scope is stated as the first supported category (laptop, dock, and monitor setups), with other categories described as future work.",
+    "perFileFindings": {
+      "public/index.html": {
+        "title": "Tech Product Advisor",
+        "metaDescription": "Evidence-first tech product advisor. The current MVP compares laptop, dock, and monitor setups with transparent, source-linked checks.",
+        "heroEyebrow": "First supported category · computer setups",
+        "finding": "Clean. No IT-only framing."
+      },
+      "public/app.js": {
+        "fileComment": "Tech Product Advisor — browser application.",
+        "scenarioLabels": ["Dual 4K workstation", "Windows office setup", "High-refresh display", "MacBook Air dual-display"],
+        "finding": "Clean. No IT-only framing."
+      },
+      "public/styles.css": {
+        "headerComment": "Tech Product Advisor — restrained neo-hacker theme",
+        "finding": "Clean."
+      },
+      "README.md": {
+        "h1": "Tech Product Advisor",
+        "openingLine": "An evidence-first prototype for people comparing technology products when specs, tradeoffs, and compatibility are hard to interpret.",
+        "catalogBoundaryNote": "The catalog is a small manually curated demo dataset; it is not an employer's approved list or an exhaustive shopping catalog.",
+        "bobReportReference": "The Bob report 2026-11-28-it-helpdesk-advisor.json records an earlier, narrower framing. The current concept is Tech Product Advisor, with computer setups as its first supported category.",
+        "finding": "Clean. The catalog note correctly negates an employer-approved-list interpretation. The Bob-report reference accurately labels the historical framing as earlier and narrower."
+      },
+      "package.json": {
+        "name": "tech-product-advisor",
+        "description": "An evidence-first tech product advisor; the current MVP checks laptop, dock, and monitor setups.",
+        "finding": "Clean."
+      },
+      "docs/final-submission-pack.md": {
+        "h1": "Project statements — Tech Product Advisor",
+        "problemStatement": "People choosing technology can struggle to translate product specifications into a decision that fits their needs.",
+        "finding": "Clean. Audience framed broadly. MVP scope correctly stated as first supported category."
+      }
+    },
+    "testFileCheck": {
+      "finding": "No IT-specific fixture text (such as 'IT must confirm') found in tests/requirements.test.mjs or tests/compatibility.test.mjs."
+    },
+    "remainingITSpecificLanguage": "The only remaining IT-specific language ('IT Helpdesk Peripheral Advisor', 'company-approved catalog', 'IT helpdesk analyst') appears in historical Bob session reports (docs/bob-sessions/2026-11-28-it-helpdesk-advisor.json). These files record an earlier framing and were excluded from the review scope by the task instruction. No IT-specific language was found in current user-facing files or submission statements."
+  },
+
+  "productFramingEditsContext": {
+    "editsBy": "Codex, following user direction",
+    "bobActivity": "Read-only review and report production only. Bob did not make any of these edits.",
+    "independentVerification": {
+      "note": "The following checks were run independently after the Codex copy edits; they are not attributed to Bob or to the user.",
+      "npmTest": "55 automated tests passed, 0 failures",
+      "npmRunCheck": "Passed — all 10 source files syntax-checked cleanly",
+      "gitDiffCheck": "Passed — no whitespace errors"
+    }
+  }
+}

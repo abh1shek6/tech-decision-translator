@@ -99,7 +99,7 @@ export function enumerateConfigurations({ catalog, requirements }) {
   const laptop = catalog.laptops.find((item) => item.id === requirements.laptopId);
   if (!laptop) {
     return {
-      error: 'The selected laptop is not in the company-approved catalog.',
+      error: 'The selected laptop is not in the current demo catalog.',
       results: [],
     };
   }
@@ -305,7 +305,7 @@ function checkBudget(dock, monitor, requirements) {
     'Accessory budget',
     passed,
     `Synthetic demo price snapshot: ${formatCurrency(cost)} for the dock + ${requirements.monitorCount} monitor${requirements.monitorCount === 1 ? '' : 's'}, ` +
-    `against the ${formatCurrency(requirements.maxAccessoryBudgetUsd)} approved budget. These prices are not real seller prices.`,
+    `against the ${formatCurrency(requirements.maxAccessoryBudgetUsd)} maximum budget. These prices are not real seller prices.`,
   );
 }
 

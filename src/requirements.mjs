@@ -50,7 +50,7 @@ export const resolutionLabels = {
 export const CLARIFICATION_QUESTIONS = [
   {
     field: 'laptopId',
-    question: 'Which company-catalog laptop model will this setup connect to?',
+    question: 'Which laptop model should this setup work with?',
     options: [],
     values: [],
   },
@@ -74,7 +74,7 @@ export const CLARIFICATION_QUESTIONS = [
   },
   {
     field: 'maxAccessoryBudgetUsd',
-    question: 'What is the approved total budget for the dock and monitors, in US dollars?',
+    question: 'What is your maximum budget for the dock and monitors, in US dollars?',
     options: [],
     values: [],
   },

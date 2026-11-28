@@ -1,5 +1,5 @@
 /**
- * IT Helpdesk Peripheral Advisor — browser application.
+ * Tech Product Advisor — browser application.
  *
  * Design rules mirrored from the server:
  *  - No requirement is assumed: every field must be explicitly set.
@@ -36,7 +36,7 @@ const clarOptions       = document.querySelector('#clarification-options');
 
 const scenarios = {
   dual4k: {
-    description: 'Employee needs dual 4K monitors at 60 Hz for video editing and data analysis. Approved accessory budget $1,500. Dock must charge the laptop.',
+    description: 'I need two 4K monitors at 60 Hz for video editing and data analysis. My accessory budget is $1,500, and the dock should charge the laptop.',
     laptopId: 'macbook-pro-m4-14',
     monitorCount: '2',
     minResolution: '4k',
@@ -47,7 +47,7 @@ const scenarios = {
     scenarioLabel: 'Dual 4K workstation (MacBook Pro M4)',
   },
   'windows-office': {
-    description: 'Employee on a Windows ThinkPad needs one QHD monitor for office productivity. Budget $800. Standard 60 Hz refresh rate is fine. Dock must charge the laptop.',
+    description: 'I use a Windows ThinkPad and need one QHD monitor for everyday work. My budget is $800. Standard 60 Hz is fine, and the dock should charge the laptop.',
     laptopId: 'lenovo-thinkpad-x1-carbon-gen12',
     monitorCount: '1',
     minResolution: 'qhd',
@@ -58,7 +58,7 @@ const scenarios = {
     scenarioLabel: 'Windows office setup (ThinkPad X1 Carbon)',
   },
   highRefresh: {
-    description: 'Employee needs one QHD monitor at 144 Hz for fast-paced data dashboards. Accessories budget $700. Dock charging required.',
+    description: 'I need one QHD monitor at 144 Hz for fast-paced games. My accessory budget is $700, and the dock should charge the laptop.',
     laptopId: 'macbook-pro-m4-14',
     monitorCount: '1',
     minResolution: 'qhd',
@@ -69,7 +69,7 @@ const scenarios = {
     scenarioLabel: 'High-refresh display (MacBook Pro M4)',
   },
   unsupported: {
-    description: 'Employee on a MacBook Air M3 wants two QHD monitors for study and coding. Budget $700. Dock charging required.',
+    description: 'I use a MacBook Air M3 and want two QHD monitors for study and coding. My budget is $700, and the dock should charge the laptop.',
     laptopId: 'macbook-air-m3-13',
     monitorCount: '2',
     minResolution: 'qhd',
@@ -89,7 +89,7 @@ let catalog = null;
 
 initialize().catch((error) => {
   console.error(error);
-  formMessage.textContent = 'The company catalog could not load. Restart the local server and try again.';
+  formMessage.textContent = 'The demo catalog could not load. Restart the local server and try again.';
 });
 
 async function initialize() {
@@ -192,7 +192,7 @@ async function runRecommendation() {
   const values = readFormValues();
 
   submitButton.disabled = true;
-  formMessage.textContent = 'Checking the company catalog…';
+  formMessage.textContent = 'Checking the demo catalog…';
 
   try {
     const response = await fetch('/api/recommend', {
@@ -267,8 +267,8 @@ function renderClarification(data) {
   const clarNote = document.querySelector('.clarification-note');
   if (clarNote) {
     clarNote.textContent = q.phrasingSource === 'watsonx'
-      ? 'Question phrased by IBM watsonx.ai. Answer the question above, then click Check approved setups again — or fill in the form field directly.'
-      : 'Answer the question above, then click Check approved setups again — or fill in the form field directly.';
+      ? 'Question phrased by IBM watsonx.ai. Answer it, then compare setups again — or fill in the form field directly.'
+      : 'Answer the question above, then compare setups again — or fill in the form field directly.';
   }
   clarOptions.innerHTML = '';
 
@@ -360,13 +360,13 @@ function renderResults(data) {
   const summary = document.createElement('p');
   if (eligible.length > 0) {
     summary.innerHTML =
-      `<strong>${eligible.length} setup${eligible.length === 1 ? '' : 's'}</strong> from the company catalog ` +
+      `<strong>${eligible.length} setup${eligible.length === 1 ? '' : 's'}</strong> from the demo catalog ` +
       `meet${eligible.length === 1 ? 's' : ''} every stated hard constraint. ` +
       `Ordered by: <strong>${priorityLabel}</strong>. ` +
       `Ineligible options are also shown so you can inspect the specific failure reason.`;
   } else {
     summary.innerHTML =
-      '<strong>No setup meets every stated hard constraint</strong> in the company catalog. ' +
+      '<strong>No setup meets every stated hard constraint</strong> in the demo catalog. ' +
       'Review the failed checks below, then adjust a requirement or choose a different laptop.';
   }
   resultSummary.append(summary);
@@ -400,7 +400,7 @@ function renderInterpretation(data) {
   if (req.monitorCount !== undefined) chips.push(`${req.monitorCount} external monitor${req.monitorCount === 1 ? '' : 's'}`);
   if (req.minResolution)              chips.push(formatResolution(req.minResolution));
   if (req.minRefreshHz !== undefined) chips.push(`${req.minRefreshHz} Hz minimum`);
-  if (req.maxAccessoryBudgetUsd !== undefined) chips.push(`${formatCurrency(req.maxAccessoryBudgetUsd)} approved budget (synthetic)`);
+  if (req.maxAccessoryBudgetUsd !== undefined) chips.push(`${formatCurrency(req.maxAccessoryBudgetUsd)} maximum budget (synthetic)`);
   if (req.needsReliableCharging !== undefined) {
     chips.push(req.needsReliableCharging ? 'Dock charging required' : 'Dock charging optional');
   }
@@ -550,7 +550,7 @@ function createResultCard(result, requirements) {
   disclaimer.textContent =
     'AI explanation only — compatibility status and result order are determined by the deterministic engine and ' +
     'cannot be changed by this layer. Prices shown are synthetic demo values, not real seller prices. ' +
-    'You make the final procurement decision.';
+    'You make the final purchase decision.';
 
   explainBtn.addEventListener('click', () =>
     explainWithWatsonx(result, requirements, explanationPanel, explainBtn),

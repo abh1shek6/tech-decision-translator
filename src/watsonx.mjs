@@ -49,7 +49,7 @@ const MAX_ROUNDS = 3;
 
 /**
  * Returns a rephrased version of a deterministic clarification question,
- * phrased by IBM watsonx.ai in plain helpdesk language.
+ * phrased by IBM watsonx.ai in plain language for a tech buyer.
  *
  * Strictly enforced constraints (see PHRASE_SYSTEM_PROMPT):
  *  - The model may ONLY rephrase the question. It must NOT answer it.
@@ -80,7 +80,7 @@ export async function phraseClarifyingQuestion(clarifyingQuestion) {
       {
         role: 'user',
         content:
-          `Rephrase this neutral IT helpdesk question in plain, friendly language. ` +
+          `Rephrase this neutral tech-product question in plain, friendly language. ` +
           `Ask for the same missing detail. Do not answer it, recommend an option, ` +
           `give an example value, or introduce choices. The interface presents ` +
           `the allowed choices separately. Return one question only, ending in a question mark.\n\n` +
@@ -136,9 +136,9 @@ export function isSafeClarifyingRephrase(clarifyingQuestion, text) {
 }
 
 /** System prompt for the clarification-phrasing call. */
-const PHRASE_SYSTEM_PROMPT = `You are an IT helpdesk assistant helping to phrase a clarifying question.
+const PHRASE_SYSTEM_PROMPT = `You are a technology product advisor helping to phrase a clarifying question.
 
-Your only job is to rephrase the question you are given in plain, friendly language suitable for an IT helpdesk conversation. You must follow these rules strictly:
+Your only job is to rephrase the question you are given in plain, friendly language suitable for someone comparing technology products. You must follow these rules strictly:
 
 1. You may ONLY rephrase the question. Do NOT answer it.
 2. Do NOT suggest, imply, infer, or state any value for the missing field.

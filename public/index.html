@@ -3,34 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="IT Helpdesk Peripheral Advisor — source-backed laptop, dock, and monitor recommendations from the company-approved catalog." />
-    <title>IT Helpdesk Peripheral Advisor</title>
+    <meta name="description" content="Evidence-first tech product advisor. The current MVP compares laptop, dock, and monitor setups with transparent, source-linked checks." />
+    <title>Tech Product Advisor</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <a class="skip-link" href="#intake-form">Skip to setup request form</a>
+    <a class="skip-link" href="#intake-form">Skip to comparison form</a>
 
     <header class="site-header">
-      <div class="brand-mark" aria-hidden="true">HD</div>
+      <div class="brand-mark" aria-hidden="true">TP</div>
       <div>
-        <p class="eyebrow">IT Helpdesk · Peripheral Advisor</p>
-        <h1>Company Peripheral Advisor</h1>
+        <p class="eyebrow">Evidence-first · Tech Product Advisor</p>
+        <h1>Tech Product Advisor</h1>
       </div>
       <p class="catalog-status">
         <span aria-hidden="true">●</span>
-        Synthetic demo catalog — not real procurement data
+        Curated demo catalog · synthetic prices · no live availability
       </p>
     </header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
         <div>
-          <p class="eyebrow accent">Helpdesk · approved peripherals</p>
-          <h2 id="hero-title">Check a requested desk setup before procurement.</h2>
+          <p class="eyebrow accent">First supported category · computer setups</p>
+          <h2 id="hero-title">Turn computer specs into a setup you can compare.</h2>
           <p class="hero-copy">
-            Enter the catalog laptop and the setup requirements you know. If something
-            important is missing, IBM watsonx.ai can phrase a follow-up question; the
-            app keeps the answer choices and compatibility decision deterministic.
+            This first version compares laptop, dock, and monitor combinations. Tell us
+            what you need in plain terms; the advisor asks about missing details and
+            shows the manufacturer evidence behind each compatibility check.
           </p>
         </div>
         <aside class="trust-boundary" aria-label="Advisor boundaries">
@@ -38,7 +38,7 @@
           <ul class="trust-list">
             <li>It will not guess missing requirements — it asks instead.</li>
             <li>It does not claim live prices or current stock.</li>
-            <li>It cannot place or approve a purchase order.</li>
+            <li>It does not choose or buy a product for you.</li>
             <li>It distinguishes a compatibility failure from missing evidence.</li>
           </ul>
           <p class="trust-note synthetic-label">
@@ -48,21 +48,21 @@
       </section>
 
       <!-- ==================== INTAKE FORM ==================== -->
-      <section class="workspace" aria-label="Setup request workspace">
+      <section class="workspace" aria-label="Tech setup comparison workspace">
         <form id="intake-form" class="decision-form" novalidate>
           <div class="section-heading">
             <div>
-              <p class="eyebrow accent">Step 1 — Employee request</p>
-              <h2>What does the employee need?</h2>
+              <p class="eyebrow accent">Step 1 — Your needs</p>
+              <h2>What setup are you trying to choose?</h2>
             </div>
             <p>
-              Select the employee's laptop and fill in every field. The advisor
-              will ask for any missing details before showing options.
+              Choose a laptop and share the requirements you know. The advisor
+              will ask about any missing detail before showing options.
             </p>
           </div>
 
           <label class="full-width" for="description">
-            Describe the work and any specific requirements
+            Describe how you will use the setup and what matters to you
             <span>
               State explicit requirements here. If a value is in the description
               (e.g. "two 4K monitors at 60 Hz, budget $1,400") it will be detected
@@ -72,13 +72,13 @@
               id="description"
               name="description"
               rows="3"
-              placeholder="Example: needs a dual-monitor setup for data analysis, budget approved at $1,500, 4K preferred, dock must charge the laptop."
+              placeholder="Example: I need two 4K monitors for design work, my budget is $1,500, and I want the dock to charge my laptop."
             ></textarea>
           </label>
 
           <!-- Demo scenarios -->
           <div class="scenario-row" aria-label="Demo scenarios">
-            <span>Try a helpdesk scenario:</span>
+            <span>Try a computer setup:</span>
             <button type="button" class="text-button" data-scenario="dual4k">Dual 4K workstation</button>
             <button type="button" class="text-button" data-scenario="windows-office">Windows office setup</button>
             <button type="button" class="text-button" data-scenario="highRefresh">High-refresh display</button>
@@ -87,7 +87,7 @@
 
           <div class="controls-grid">
             <label for="laptopId">
-              Employee's laptop
+              Laptop model
               <select id="laptopId" name="laptopId">
                 <option value="">— choose laptop —</option>
               </select>
@@ -124,7 +124,7 @@
             </label>
 
             <label for="maxAccessoryBudgetUsd">
-              Approved accessory budget (USD)
+              Maximum accessory budget (USD)
               <span class="synthetic-label">Synthetic demo prices — not real seller prices</span>
               <input
                 id="maxAccessoryBudgetUsd"
@@ -144,7 +144,7 @@
                 Dock must charge the laptop through the same cable
               </label>
               <p class="field-hint" id="charging-hint">
-                Leave unchecked if the employee will use their own charger separately.
+                Leave unchecked if you will use your laptop charger separately.
                 <strong>This field must be explicitly set before the advisor can proceed.</strong>
               </p>
             </fieldset>
@@ -165,7 +165,7 @@
           <div id="intake-status" class="intake-status" aria-live="polite" hidden></div>
 
           <div class="form-actions">
-            <button type="submit" class="primary-button" id="submit-btn">Check approved setups</button>
+            <button type="submit" class="primary-button" id="submit-btn">Compare setups</button>
             <p id="form-message" role="status" aria-live="polite"></p>
           </div>
         </form>
@@ -176,7 +176,7 @@
             <li><strong>Gather explicit requirements.</strong> No assumption is made for any missing field.</li>
             <li><strong>Ask one question at a time</strong> for anything that is not set.</li>
             <li><strong>Filter hard constraints first.</strong> Only options that pass every catalog check are shown as eligible.</li>
-            <li><strong>Order eligible options</strong> by the priority the analyst selected, with a plain-language rationale.</li>
+            <li><strong>Order eligible options</strong> by the priority you selected, with a plain-language rationale.</li>
             <li><strong>Show fails and unknowns.</strong> Every check result is visible, including what could not be verified.</li>
             <li><strong>Link every product fact to its official source.</strong></li>
           </ol>
@@ -201,7 +201,7 @@
           <p id="clarification-question" class="clarification-question"></p>
           <div id="clarification-options" class="clarification-options"></div>
           <p class="clarification-note">
-            Answer the question above, then click <strong>Check approved setups</strong> again —
+            Answer the question above, then click <strong>Compare setups</strong> again —
             or fill in the form field directly.
           </p>
         </div>
@@ -217,8 +217,8 @@
       >
         <div class="results-heading">
           <div>
-            <p class="eyebrow accent">Step 2 — Compatible options</p>
-            <h2>Approved setups for this request</h2>
+            <p class="eyebrow accent">Step 2 — Compare options</p>
+            <h2>Setups that fit your requirements</h2>
           </div>
           <button type="button" class="secondary-button" id="change-priorities">
             Change requirements
@@ -235,15 +235,7 @@
         <strong>Synthetic demo data.</strong>
         Product specifications are from linked official manufacturer pages (see source links on each result).
         All prices are static demo values — they do not represent real seller prices, list prices, or current availability.
-        Verify any purchase with the manufacturer and your procurement team.
-      </p>
-      <p class="footer-api-note">
-        Dell Catalog API note: Dell offers a Premier Catalog API for organisations with a Dell Premier page.
-        Prerequisites include an established Dell Premier account, procurement-system integration,
-        Dell integration-team setup, a subscription, and OAuth authentication
-        (<a href="https://developer.dell.com/apis/42342cfa-92ad-48f2-818c-b9922ac24e8e/versions/2.0.0" target="_blank" rel="noreferrer">developer.dell.com</a>).
-        Generic unauthenticated REST access to live Dell inventory is not publicly available. No equivalent
-        vendor API was verified for CalDigit or Lenovo. This catalog is maintained manually.
+        Before buying, verify the exact model and current details with the manufacturer or seller.
       </p>
     </footer>
 

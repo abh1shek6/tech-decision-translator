@@ -1,23 +1,27 @@
-# IT Helpdesk Peripheral Advisor
+# Tech Product Advisor
 
-A prototype for helpdesk analysts who need to check whether an employee's laptop, dock, and monitor request fits a small company-approved catalog. It combines manufacturer-linked evidence, explicit follow-up questions, and deterministic compatibility checks.
+An evidence-first prototype for people comparing technology products when specs, tradeoffs, and compatibility are hard to interpret. The product vision is a trusted advisor across tech categories. **The current MVP supports one first category: laptop, dock, and monitor setups.** It does not yet compare mice, phones, or other categories.
 
-## The workflow
+The advisor turns the buyer's stated needs into explicit criteria, asks before filling a decision-critical gap, checks a small curated catalog against source-linked product facts, and explains the tradeoffs. It does not silently choose a requirement or make the purchase decision.
 
-1. Enter the laptop and the setup requirements you know.
-2. If a decision-critical detail is missing, the advisor asks one focused question. IBM watsonx.ai may phrase that neutral question in plainer language. The answer choices and requirement values remain controlled by the app; if the model is unavailable or its wording fails validation, the app uses the fixed question.
-3. Once all requirements are explicit, the local compatibility engine checks every catalog configuration. It reports `eligible`, `ineligible`, or `cannot_verify`, with each check visible.
-4. Eligible choices are ordered by the analyst's stated priority: cost, display, or a balanced sort. The sort explanation comes from catalog facts. AI cannot change compatibility or ordering.
-5. The analyst can ask watsonx.ai to explain a result using the deterministic decision and retrieved official-source claims.
+## Current MVP workflow
 
-## What this prototype does not do
+1. Choose a laptop from the demo catalog and enter the setup requirements you know.
+2. If a decision-critical detail is missing, the advisor asks one focused question. IBM watsonx.ai may phrase that neutral question in plainer language. Answer choices and requirement values stay controlled by the app; if the model is unavailable or its wording fails validation, the app uses the fixed question.
+3. Once requirements are explicit, the deterministic compatibility engine checks every laptop, dock, and monitor combination. It reports `eligible`, `ineligible`, or `cannot_verify`, with each check visible.
+4. Eligible choices are ordered by the buyer's stated priority: cost, display, or balanced. The explanation comes from catalog facts. AI cannot change compatibility or ordering.
+5. The buyer can ask watsonx.ai to explain a result using the deterministic decision and retrieved official-source claims.
 
-- It does not use real employee or company data. The approved catalog is fictional demo data.
-- All prices are synthetic; there is no live pricing, stock, seller comparison, or purchasing action.
-- Manufacturer facts are curated in the local catalog and link to official product pages. The app does not crawl the web or refresh product facts at runtime.
-- Source retrieval is a small deterministic search over the catalog's source claims, not a vector database or a live vendor feed.
-- Dell's Premier Catalog API is organization-specific. Dell's official documentation lists account, procurement-integration, Dell setup/subscription, and OAuth prerequisites. This prototype does not integrate that API.
-- Results are a decision aid for an analyst. IT must verify exact laptop SKU, firmware, display path, charging needs, and procurement rules before ordering.
+## Boundaries
+
+- The catalog is a small manually curated demo dataset; it is not an employer's approved list or an exhaustive shopping catalog.
+- All prices are synthetic. There is no live pricing, stock, seller comparison, or purchasing action.
+- Product facts link to official manufacturer pages but are not crawled or refreshed at runtime.
+- Evidence lookup is deterministic search over the catalog's source claims, not live web search or vector RAG.
+- The current supported category is laptop + dock + monitor setups. Other tech categories require their own sourced product data and deterministic evaluation rules before they can be recommended.
+- Dell's Premier Catalog API is organization-specific and requires account, procurement integration, vendor setup/subscription, and OAuth. It is not a general public product catalog API, and this MVP does not use it.
+- The buyer remains responsible for verifying exact model/SKU, firmware, display path, charging needs, and current seller details before purchase.
+- The demo uses no personal, employee, client, or confidential data.
 
 ## Run locally
 
@@ -48,13 +52,15 @@ The model has two narrow runtime roles: rephrase a neutral clarification questio
 
 ## IBM Bob
 
-IBM Bob IDE was used for the project redesign, implementation, code review, catalog and safety corrections, test updates, and documentation. Bob is the required development tool for the lab; IBM watsonx.ai is the optional model service used by the running prototype.
+IBM Bob IDE was used as a core development component for the redesign, implementation, code review, catalog and safety corrections, test updates, and documentation. Bob is the required development tool for the lab; IBM watsonx.ai is the optional model service used by the running prototype.
+
+The Bob report `2026-11-28-it-helpdesk-advisor.json` records an earlier, narrower framing. The current concept is Tech Product Advisor, with computer setups as its first supported category.
 
 ## Project structure
 
 ```text
 public/                 Browser interface
-src/catalog.mjs         Synthetic company catalog and official-source claims
+src/catalog.mjs         Curated demo catalog and official-source claims
 src/requirements.mjs    Explicit intake and clarification metadata
 src/compatibility.mjs   Deterministic compatibility checks and ordering
 src/retrieval.mjs       Local search over curated source claims
@@ -66,6 +72,6 @@ docs/bob-screenshots/   Screenshots showing substantive Bob use
 .env.example            Non-secret configuration template
 ```
 
-## Vendor API reference
+## Vendor API research
 
-Dell Premier Catalog API documentation: <https://developer.dell.com/apis/42342cfa-92ad-48f2-818c-b9922ac24e8e/versions/2.0.0>. The documented integration is intended for an organization's Dell Premier catalog and requires vendor-side onboarding and authentication; it is not a general public catalog lookup service.
+Dell Premier Catalog API documentation: <https://developer.dell.com/apis/42342cfa-92ad-48f2-818c-b9922ac24e8e/versions/2.0.0>. The documented integration targets an organization's Dell Premier catalog and requires vendor onboarding and authentication; it is not a general product lookup service for consumers. This MVP therefore uses manually curated, source-linked demo facts.
