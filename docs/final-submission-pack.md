@@ -58,7 +58,7 @@ If watsonx is configured, ask it to explain an eligible result and show retrieve
 - **3-minute demo video URL:** Paste the publicly accessible link to the uploaded video into the portal.
 - **Written problem and solution statement:** Use the section above (213 words).
 - **Written technology statement (including IBM Bob):** Use the section above (updated for current behavior; under 500 words).
-- **Code repository:** Public GitHub repository: <https://github.com/abh1shek6/tech-decision-translator>. The repository is reachable; confirm the latest `main` revision is published before submitting the link.
+- **Code repository:** Public GitHub repository: <https://github.com/abh1shek6/tech-decision-translator>. The latest `main` revision from this workspace is published (commit `6c898c6`).
 
 ## Boundaries
 
