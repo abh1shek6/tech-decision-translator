@@ -7,6 +7,8 @@
  *  - Clarification state: getMissingFields, getNextClarifyingQuestion, isComplete
  *  - normalizeRequirements: clamping within safe technical bounds
  *  - getClarifyingQuestions: returns question text for missing fields
+ *  - filterBlankFormValues: blank-vs-explicit precedence
+ *  - Unverified needs: ultrawide/audio detection, cannot_verify propagation
  */
 
 import test from 'node:test';
@@ -19,6 +21,8 @@ import {
   getNextClarifyingQuestion,
   isComplete,
   getClarifyingQuestions,
+  filterBlankFormValues,
+  mergeRequirementInputs,
   CLARIFICATION_QUESTIONS,
 } from '../src/requirements.mjs';
 
@@ -271,4 +275,210 @@ test('enumerateConfigurations: returns results when requirements complete', asyn
   assert.ok(!result.needsClarification, 'Should not need clarification');
   assert.ok(Array.isArray(result.results) && result.results.length > 0, 'Should return results');
   assert.ok(Array.isArray(result.eligible), 'Should have eligible array');
+});
+
+// ---------------------------------------------------------------------------
+// buildLaptopClarificationOptions — laptop clarification is answerable
+// ---------------------------------------------------------------------------
+
+test('buildLaptopClarificationOptions maps catalog labels to valid laptop IDs', async () => {
+  const { buildLaptopClarificationOptions } = await import('../src/requirements.mjs');
+  const { catalog } = await import('../src/catalog.mjs');
+
+  const { options, values } = buildLaptopClarificationOptions(catalog.laptops);
+
+  assert.deepEqual(options, catalog.laptops.map((laptop) => `${laptop.brand} ${laptop.name}`));
+  assert.deepEqual(values, catalog.laptops.map((laptop) => laptop.id));
+});
+
+// ---------------------------------------------------------------------------
+// filterBlankFormValues — blank-vs-explicit precedence
+// ---------------------------------------------------------------------------
+
+test('filterBlankFormValues: removes empty-string values', () => {
+  const filtered = filterBlankFormValues({
+    description: 'i need one ultrawide monitor at 120 Hz',
+    laptopId: '',
+    monitorCount: '',
+    minResolution: '',
+    minRefreshHz: '',
+    maxAccessoryBudgetUsd: '',
+    sortPriority: '',
+  });
+  assert.equal(filtered.description, 'i need one ultrawide monitor at 120 Hz');
+  assert.equal('laptopId' in filtered, false, 'blank laptopId must be omitted');
+  assert.equal('monitorCount' in filtered, false, 'blank monitorCount must be omitted');
+  assert.equal('minResolution' in filtered, false, 'blank minResolution must be omitted');
+  assert.equal('minRefreshHz' in filtered, false, 'blank minRefreshHz must be omitted');
+  assert.equal('maxAccessoryBudgetUsd' in filtered, false, 'blank budget must be omitted');
+  assert.equal('sortPriority' in filtered, false, 'blank sortPriority must be omitted');
+});
+
+test('filterBlankFormValues: preserves explicit non-empty values', () => {
+  const filtered = filterBlankFormValues({
+    laptopId: 'macbook-pro-m4-14',
+    monitorCount: '1',
+    minRefreshHz: '120',
+    needsReliableCharging: false,
+    sortPriority: 'cost',
+  });
+  assert.equal(filtered.laptopId, 'macbook-pro-m4-14');
+  assert.equal(filtered.monitorCount, '1');
+  assert.equal(filtered.minRefreshHz, '120');
+  assert.equal(filtered.needsReliableCharging, false, 'explicit false must be preserved');
+  assert.equal(filtered.sortPriority, 'cost');
+});
+
+test('filterBlankFormValues: preserves numeric zero', () => {
+  const filtered = filterBlankFormValues({ someField: 0 });
+  assert.equal(filtered.someField, 0, 'numeric 0 must not be filtered out');
+});
+
+// ---------------------------------------------------------------------------
+// Exact phrase regression — "i need one ultrawide monitor at 120 Hz,
+// with audio switching between speakers and headphones"
+// ---------------------------------------------------------------------------
+
+test('inferRequirementsFromText: exact ultrawide+audio phrase infers monitorCount=1 and minRefreshHz=120', () => {
+  const description = 'i need one ultrawide monitor at 120 Hz, with audio switching between speakers and headphones';
+  const { inferred, unverifiedNeeds, requirements } = inferRequirementsFromText(description);
+
+  assert.equal(inferred.monitorCount, 1, 'Should infer one monitor');
+  assert.equal(inferred.minRefreshHz, 120, 'Should infer 120 Hz');
+  assert.equal('minResolution' in inferred, false, 'ultrawide must NOT be inferred as a resolution tier');
+  assert.ok(Array.isArray(unverifiedNeeds), 'unverifiedNeeds must be an array');
+  assert.ok(unverifiedNeeds.some((n) => n.includes('ultrawide')), 'ultrawide must appear in unverifiedNeeds');
+  assert.ok(unverifiedNeeds.some((n) => n.includes('audio')), 'audio switching must appear in unverifiedNeeds');
+
+  assert.equal(requirements.monitorCount, 1, 'requirements.monitorCount should be 1');
+  assert.equal(requirements.minRefreshHz, 120, 'requirements.minRefreshHz should be 120');
+  assert.equal(requirements.minResolution, undefined, 'minResolution must remain absent (not faked from ultrawide)');
+  assert.ok(Array.isArray(requirements.unverifiedNeeds), 'unverifiedNeeds must be passed through to requirements');
+  assert.ok(requirements.unverifiedNeeds.length >= 2, 'both ultrawide and audio must be in requirements.unverifiedNeeds');
+});
+
+test('inferRequirementsFromText: blank form values do not overwrite text-inferred monitorCount and minRefreshHz', () => {
+  const description = 'i need one ultrawide monitor at 120 Hz, with audio switching between speakers and headphones';
+
+  // Blank browser form body — all selects unanswered.
+  const rawBody = {
+    description,
+    laptopId: '',
+    monitorCount: '',
+    minResolution: '',
+    minRefreshHz: '',
+    maxAccessoryBudgetUsd: '',
+    sortPriority: '',
+  };
+  const { requirements, unverifiedNeeds } = mergeRequirementInputs(rawBody);
+
+  assert.equal(requirements.monitorCount, 1, 'monitorCount from text must survive blank form merge');
+  assert.equal(requirements.minRefreshHz, 120, 'minRefreshHz from text must survive blank form merge');
+  assert.equal(requirements.minResolution, undefined, 'minResolution must remain absent');
+  assert.ok(requirements.unverifiedNeeds?.includes('ultrawide aspect ratio'));
+  assert.ok(requirements.unverifiedNeeds?.includes('audio output switching'));
+  assert.deepEqual(unverifiedNeeds, requirements.unverifiedNeeds);
+});
+
+test('inferRequirementsFromText: explicit form value overrides text-inferred value', () => {
+  // User typed "one monitor" but then selected "2" in the form.
+  const { requirements } = mergeRequirementInputs({
+    description: 'i need one monitor at 120 Hz',
+    monitorCount: '2',
+    minRefreshHz: '',
+  });
+
+  assert.equal(requirements.monitorCount, 2, 'explicit form value 2 must override text-inferred 1');
+  assert.equal(requirements.minRefreshHz, 120, 'blank minRefreshHz must not overwrite text-inferred 120');
+});
+
+test('mergeRequirementInputs does not accept client-supplied unverifiedNeeds', () => {
+  const { requirements } = mergeRequirementInputs({
+    description: 'I need one monitor at 120 Hz.',
+    unverifiedNeeds: ['<img src=x onerror=alert(1)>'],
+  });
+  assert.equal(requirements.unverifiedNeeds, undefined);
+});
+
+// ---------------------------------------------------------------------------
+// 120 Hz — CLARIFICATION_QUESTIONS includes it
+// ---------------------------------------------------------------------------
+
+test('CLARIFICATION_QUESTIONS minRefreshHz includes 120 Hz option', () => {
+  const q = CLARIFICATION_QUESTIONS.find((c) => c.field === 'minRefreshHz');
+  assert.ok(q, 'minRefreshHz clarification question must exist');
+  const idx = q.values.indexOf('120');
+  assert.ok(idx !== -1, '120 must be in minRefreshHz values');
+  assert.ok(typeof q.options[idx] === 'string' && q.options[idx].includes('120'), '120 Hz option label must include "120"');
+});
+
+// ---------------------------------------------------------------------------
+// Unverified needs — ultrawide and audio detection, cannot_verify propagation
+// ---------------------------------------------------------------------------
+
+test('inferRequirementsFromText: ultrawide alone is detected as an unverified need', () => {
+  const { unverifiedNeeds, inferred } = inferRequirementsFromText('i want an ultrawide display');
+  assert.ok(unverifiedNeeds.some((n) => n.includes('ultrawide')), 'ultrawide must be an unverified need');
+  assert.equal('minResolution' in inferred, false, 'ultrawide must NOT set minResolution');
+});
+
+test('inferRequirementsFromText: audio switching is detected as an unverified need', () => {
+  const { unverifiedNeeds } = inferRequirementsFromText('i need audio switching between headphones and speakers');
+  assert.ok(unverifiedNeeds.some((n) => n.includes('audio')), 'audio switching must be an unverified need');
+});
+
+test('inferRequirementsFromText: description without ultrawide or audio has no unverifiedNeeds', () => {
+  const { unverifiedNeeds } = inferRequirementsFromText('i need two 4K monitors at 60 Hz, budget $1500');
+  assert.deepEqual(unverifiedNeeds, [], 'No unverified needs for standard description');
+});
+
+test('evaluateConfiguration: unverifiedNeeds cause cannot_verify status', async () => {
+  const { evaluateConfiguration } = await import('../src/compatibility.mjs');
+  const { catalog } = await import('../src/catalog.mjs');
+
+  const requirements = normalizeRequirements({
+    laptopId: 'macbook-pro-m4-14',
+    monitorCount: '1',
+    minResolution: 'fhd',
+    minRefreshHz: '60',
+    maxAccessoryBudgetUsd: '1500',
+    needsReliableCharging: false,
+    sortPriority: 'cost',
+    unverifiedNeeds: ['ultrawide aspect ratio', 'audio output switching'],
+  });
+
+  const laptop  = catalog.laptops.find((l) => l.id === 'macbook-pro-m4-14');
+  const dock    = catalog.docks[0];
+  const monitor = catalog.monitors[0];
+  const result  = evaluateConfiguration({ laptop, dock, monitor, requirements });
+
+  assert.equal(result.status, 'cannot_verify', 'Status must be cannot_verify when unverifiedNeeds are present');
+
+  const unverifiedChecks = result.checks.filter((c) => c.status === 'unknown' && c.label.startsWith('Requested need:'));
+  assert.equal(unverifiedChecks.length, 2, 'Should have one unknown check per unverified need');
+  assert.ok(unverifiedChecks.some((c) => c.explanation.includes('ultrawide')), 'ultrawide check must reference ultrawide');
+  assert.ok(unverifiedChecks.some((c) => c.explanation.includes('audio')), 'audio check must reference audio');
+});
+
+test('evaluateConfiguration: no unverifiedNeeds leaves status determined by catalog checks alone', async () => {
+  const { evaluateConfiguration } = await import('../src/compatibility.mjs');
+  const { catalog } = await import('../src/catalog.mjs');
+
+  const requirements = normalizeRequirements({
+    laptopId: 'macbook-pro-m4-14',
+    monitorCount: '1',
+    minResolution: 'fhd',
+    minRefreshHz: '60',
+    maxAccessoryBudgetUsd: '1500',
+    needsReliableCharging: false,
+    sortPriority: 'cost',
+  });
+
+  const laptop  = catalog.laptops.find((l) => l.id === 'macbook-pro-m4-14');
+  const dock    = catalog.docks[0];
+  const monitor = catalog.monitors[0];
+  const result  = evaluateConfiguration({ laptop, dock, monitor, requirements });
+
+  const unverifiedNeedChecks = result.checks.filter((c) => c.label.startsWith('Requested need:'));
+  assert.equal(unverifiedNeedChecks.length, 0, 'No unverified-need checks when unverifiedNeeds is absent');
 });

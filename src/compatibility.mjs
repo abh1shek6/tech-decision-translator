@@ -42,6 +42,7 @@ export function evaluateConfiguration({ laptop, dock, monitor, requirements }) {
     checkMonitorInput(dock, monitor),
     checkPowerDelivery(laptop, dock, requirements),
     checkBudget(dock, monitor, requirements),
+    ...checkUnverifiedNeeds(requirements),
   ];
 
   const status = checks.some((item) => item.status === 'unknown')
@@ -306,6 +307,28 @@ function checkBudget(dock, monitor, requirements) {
     passed,
     `Synthetic demo price snapshot: ${formatCurrency(cost)} for the dock + ${requirements.monitorCount} monitor${requirements.monitorCount === 1 ? '' : 's'}, ` +
     `against the ${formatCurrency(requirements.maxAccessoryBudgetUsd)} maximum budget. These prices are not real seller prices.`,
+  );
+}
+
+/**
+ * Returns one unknown check per unverified user need.
+ * Unverified needs are preferences the user stated that the current catalog
+ * has no sourced product facts for (e.g. ultrawide aspect ratio, audio
+ * switching).  Each one produces a cannot_verify outcome so the buyer is
+ * not falsely reassured.
+ *
+ * @param {object} requirements  Normalised requirements, may include unverifiedNeeds.
+ * @returns {Array}  Zero or more unknown check objects.
+ */
+function checkUnverifiedNeeds(requirements) {
+  const needs = requirements.unverifiedNeeds;
+  if (!Array.isArray(needs) || needs.length === 0) return [];
+  return needs.map((need) =>
+    unknown(
+      `Requested need: ${need}`,
+      `"${need}" was noted in your request but this catalog has no sourced product facts for it. ` +
+      `Verify this requirement directly with the manufacturer or retailer before purchase.`,
+    ),
   );
 }
 

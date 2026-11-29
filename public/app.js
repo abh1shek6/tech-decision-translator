@@ -103,7 +103,9 @@ async function initialize() {
 function populateLaptopOptions() {
   laptopSelect.innerHTML = '';
   const placeholder = new Option('— choose laptop —', '');
-  placeholder.disabled = true;
+  // Keep an explicit empty choice selected; disabling it makes the browser
+  // silently select the first catalog laptop and skips the clarification.
+  placeholder.selected = true;
   laptopSelect.add(placeholder);
   for (const laptop of catalog.laptops) {
     laptopSelect.add(new Option(`${laptop.brand} ${laptop.name}`, laptop.id));
@@ -164,12 +166,17 @@ form.addEventListener('input', updateIntakeStatus);
 
 function updateIntakeStatus() {
   const values = readFormValues();
+  const description = values.description.toLowerCase();
+  const countInDescription =
+    /\b(two|2|dual)\b.*\b(monitors?|displays?|screens?)\b|\bdual[- ]?(monitor|display|screen)/.test(description) ||
+    /\b(one|1|single)\b.*\b(monitors?|displays?|screens?)\b/.test(description);
+  const refreshInDescription = /\b(60|75|100|120|144|165|240)\s?(?:hz|hertz)\b/.test(description);
   const missing = [];
 
   if (!values.laptopId)                 missing.push('Laptop');
-  if (!values.monitorCount)             missing.push('Monitor count');
+  if (!values.monitorCount && !countInDescription) missing.push('Monitor count');
   if (!values.minResolution)            missing.push('Resolution');
-  if (!values.minRefreshHz)             missing.push('Refresh rate');
+  if (!values.minRefreshHz && !refreshInDescription) missing.push('Refresh rate');
   if (!values.maxAccessoryBudgetUsd)    missing.push('Budget');
   if (values._chargingUnchecked)        missing.push('Charging preference');
   if (!values.sortPriority)             missing.push('Sort priority');
@@ -263,6 +270,30 @@ function renderClarification(data) {
   }
 
   clarQuestion.textContent = q.question;
+
+  // Make the extracted details visible while the advisor asks about something
+  // still missing, so the user can confirm what it understood.
+  const existingSummary = clarSection.querySelector('.clarification-understood');
+  if (existingSummary) existingSummary.remove();
+  const requirements = data.requirements || {};
+  const capturedDetails = [];
+  if (requirements.monitorCount !== undefined) {
+    capturedDetails.push(`${requirements.monitorCount} external monitor${requirements.monitorCount === 1 ? '' : 's'}`);
+  }
+  if (requirements.minResolution) capturedDetails.push(formatResolution(requirements.minResolution));
+  if (requirements.minRefreshHz !== undefined) capturedDetails.push(`${requirements.minRefreshHz} Hz minimum`);
+  if (requirements.maxAccessoryBudgetUsd !== undefined) capturedDetails.push(`$${requirements.maxAccessoryBudgetUsd} maximum accessory budget`);
+  if (requirements.needsReliableCharging !== undefined) {
+    capturedDetails.push(requirements.needsReliableCharging ? 'dock charging required' : 'dock charging optional');
+  }
+  if (requirements.sortPriority) capturedDetails.push(`sort by ${requirements.sortPriority}`);
+  if (capturedDetails.length > 0) {
+    const summary = document.createElement('p');
+    summary.className = 'clarification-understood';
+    summary.textContent = `Already captured: ${capturedDetails.join(' · ')}.`;
+    clarQuestion.before(summary);
+  }
+
   // Show a small label indicating whether watsonx phrased the question.
   const clarNote = document.querySelector('.clarification-note');
   if (clarNote) {
@@ -311,6 +342,25 @@ function renderClarification(data) {
   formMessage.textContent = remaining > 1
     ? `${remaining} more details needed before options can be shown.`
     : 'One more detail needed before options can be shown.';
+
+  // Show a notice for any needs the user stated that this catalog cannot verify.
+  const clarCard = clarSection.querySelector('.clarification-card');
+  const existingNotice = clarSection.querySelector('.unverified-needs-notice');
+  if (existingNotice) existingNotice.remove();
+  const unverifiedNeeds = Array.isArray(data.unverifiedNeeds) ? data.unverifiedNeeds : [];
+  if (unverifiedNeeds.length > 0 && clarCard) {
+    const notice = document.createElement('p');
+    notice.className = 'unverified-needs-notice';
+    notice.innerHTML =
+      `<strong>Noted but not verified by this catalog:</strong> ` +
+      unverifiedNeeds.map((n) => `<em>${n}</em>`).join(', ') +
+      `. This catalog has no sourced product facts for ` +
+      (unverifiedNeeds.length === 1 ? 'this need' : 'these needs') +
+      `. All results will be marked <strong>cannot verify</strong> for ` +
+      (unverifiedNeeds.length === 1 ? 'it' : 'them') +
+      `. Verify directly with the manufacturer or retailer before purchase.`;
+    clarCard.append(notice);
+  }
 
   clarSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -420,6 +470,15 @@ function renderInterpretation(data) {
     note.className = 'requirement-chip requirement-chip-inferred';
     note.textContent = `Detected from description: ${inferred.join(', ')}`;
     interpretation.append(note);
+  }
+
+  const unverifiedNeeds = Array.isArray(data.unverifiedNeeds) ? data.unverifiedNeeds : [];
+  for (const need of unverifiedNeeds) {
+    const chip = document.createElement('span');
+    chip.className = 'requirement-chip requirement-chip-unverified';
+    chip.title = 'This catalog has no sourced product facts for this need. All results are marked cannot verify for it.';
+    chip.textContent = `⚠ Not verified by catalog: ${need}`;
+    interpretation.append(chip);
   }
 }
 

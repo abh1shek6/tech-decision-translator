@@ -56,6 +56,8 @@ IBM Bob IDE was used as a core development component for the redesign, implement
 
 The Bob report `2026-11-28-it-helpdesk-advisor.json` records an earlier, narrower framing. The current concept is Tech Product Advisor, with computer setups as its first supported category.
 
+Recent Bob evidence is in `docs/bob-sessions/2026-11-29-guided-laptop-clarification.json` (catalog-backed laptop follow-up choices) and `docs/bob-sessions/2026-11-29-intake-merge-and-unverified-needs.json` (text intake, unverified needs, and the 120 Hz option). The current workspace also includes `docs/bob-screenshots/01-bob-watsonx-flow.png` as visual evidence of Bob in the project workspace.
+
 ## Project structure
 
 ```text

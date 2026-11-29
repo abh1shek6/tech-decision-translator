@@ -6,11 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { catalog, publicCatalog } from './src/catalog.mjs';
 import { enumerateConfigurations, evaluateConfiguration } from './src/compatibility.mjs';
 import {
+  buildLaptopClarificationOptions,
   getClarifyingQuestions,
   getMissingFields,
   getNextClarifyingQuestion,
-  inferRequirementsFromText,
   isComplete,
+  mergeRequirementInputs,
   normalizeRequirements,
 } from './src/requirements.mjs';
 import { explainConfiguration, phraseClarifyingQuestion } from './src/watsonx.mjs';
@@ -37,17 +38,22 @@ const server = createServer(async (request, response) => {
     if (request.method === 'POST' && url.pathname === '/api/recommend') {
       const body = await readJson(request);
 
-      // Explicit guided controls take priority.  Text inference may fill in a
-      // field that the user has not set via a control, but it must never
-      // override an explicit control value.
-      const { inferred } = inferRequirementsFromText(body.description || '', {});
-      // Merge order: inferred from text first, then explicit body values win.
-      const merged = { ...inferred, ...body };
-      const requirements = normalizeRequirements(merged);
+      // Explicit guided controls take priority; blank controls do not erase
+      // values extracted from the description.
+      const { inferred, unverifiedNeeds, requirements } = mergeRequirementInputs(body);
 
       // --- Clarification gate: no results before all fields are set. ---
-      const nextQuestionRaw = getNextClarifyingQuestion(requirements);
-      if (nextQuestionRaw) {
+      const nextQuestionDefinition = getNextClarifyingQuestion(requirements);
+      if (nextQuestionDefinition) {
+        let nextQuestionRaw = nextQuestionDefinition;
+        // For the laptopId question, populate options from the current catalog
+        // so the browser renders clickable buttons instead of a free-text field.
+        if (nextQuestionDefinition.field === 'laptopId') {
+          const { options, values } = buildLaptopClarificationOptions(catalog.laptops);
+          // Clone the shared question definition; do not mutate the exported
+          // CLARIFICATION_QUESTIONS metadata across requests.
+          nextQuestionRaw = { ...nextQuestionDefinition, options, values };
+        }
         // watsonx may rephrase the question in plain language for a tech buyer.
         // If unavailable or phrasing fails, the deterministic text is used.
         const nextQuestion = await phraseClarifyingQuestion(nextQuestionRaw);
@@ -57,6 +63,7 @@ const server = createServer(async (request, response) => {
           nextQuestion,
           remainingQuestions: getMissingFields(requirements).length,
           clarifyingQuestions: getClarifyingQuestions(requirements),
+          unverifiedNeeds: unverifiedNeeds || [],
           results: [],
           eligible: [],
           cannotVerify: [],
@@ -69,6 +76,7 @@ const server = createServer(async (request, response) => {
         needsClarification: false,
         requirements,
         inferredFromDescription: inferred,
+        unverifiedNeeds: unverifiedNeeds || [],
         clarifyingQuestions: [],
         ...decision,
       });
