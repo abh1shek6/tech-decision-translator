@@ -31,7 +31,7 @@ Start on the app’s needs form. “Tech Product Advisor helps people translate 
 Type “I need one ultrawide monitor at 120 Hz, with audio switching between speakers and headphones.” Click **Compare setups**. Point to “Already captured: 1 external monitor · 120 Hz minimum,” the laptop follow-up, and the unverified-need notice. “It captures the count and refresh rate, asks for the laptop, and does not claim it can verify ultrawide or audio switching.”
 
 **0:55–1:25 — Show an eligible comparison**
-Click **Change requirements**, choose **Windows office setup**, then click **Compare setups**. “For a complete example, this preset needs one QHD monitor at 60 Hz, within an $800 accessory budget. Ten combinations meet the demo’s hard constraints and are ordered by lowest cost.”
+Choose **Windows office setup** from the preset row, then click **Compare setups**. “For a complete example, this preset needs one QHD monitor at 60 Hz, within an $800 accessory budget. Ten combinations meet the demo’s hard constraints and are ordered by lowest cost.”
 
 **1:25–1:55 — Show checks and sources**
 Point to the first eligible result, its synthetic-price label, pass checks, ordering rationale, and official-source evidence. “The checks cover the laptop, dock, display, charging, and budget. The links lead to manufacturer evidence; the prices are synthetic, not live offers.”
