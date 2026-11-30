@@ -24,23 +24,26 @@ Text intake preserves explicit values found in the buyer's description when corr
 
 ## Three-minute demo outline
 
-**0:00–0:20 — Introduce the product and MVP**
-“Tech Product Advisor is designed to help people make sense of technology choices. This working MVP starts with laptop, dock, and monitor setups, where compatibility details are easy to miss.”
+**0:00–0:20 — Introduce the product**
+Start on the app’s needs form. “Tech Product Advisor helps people translate technical specifications into a setup decision. This prototype starts with laptop, dock, and monitor combinations and shows the evidence behind each result.”
 
-**0:20–0:55 — Show the clarification gate**
-Submit an incomplete request. Show that one question appears and the results area remains empty. Explain that watsonx may rephrase the question, while the buyer chooses an answer; if the app shows the fixed-question label, describe that fallback instead.
+**0:20–0:55 — Show text intake and its boundary**
+Type “I need one ultrawide monitor at 120 Hz, with audio switching between speakers and headphones.” Click **Compare setups**. Point to “Already captured: 1 external monitor · 120 Hz minimum,” the laptop follow-up, and the unverified-need notice. “It captures the count and refresh rate, asks for the laptop, and does not claim it can verify ultrawide or audio switching.”
 
-**0:55–1:35 — Show an eligible setup**
-Select a complete preset and run the check. Point out the selected ordering priority, visible compatibility checks, and plain-language rationale. Explain that the deterministic engine determines eligibility and ordering.
+**0:55–1:25 — Show an eligible comparison**
+Click **Change requirements**, choose **Windows office setup**, then click **Compare setups**. “For a complete example, this preset needs one QHD monitor at 60 Hz, within an $800 accessory budget. Ten combinations meet the demo’s hard constraints and are ordered by lowest cost.”
 
-**1:35–2:10 — Show evidence and tradeoffs**
-Open the source claims and manufacturer links. Identify the synthetic-price label and remind viewers to verify the exact SKU and current seller details before buying.
+**1:25–1:55 — Show checks and sources**
+Point to the first eligible result, its synthetic-price label, pass checks, ordering rationale, and official-source evidence. “The checks cover the laptop, dock, display, charging, and budget. The links lead to manufacturer evidence; the prices are synthetic, not live offers.”
 
-**2:10–2:35 — Show an incompatible setup**
-Run the MacBook Air dual-display scenario and point to the display-capacity failure. The AI explanation cannot override that result.
+**1:55–2:25 — Show IBM watsonx.ai**
+Click **Explain this result** and show the explanation plus retrieved claims. “IBM watsonx.ai explains the computed result and retrieves relevant catalog claims. The deterministic engine controls eligibility and ordering; the model cannot change either.” If watsonx is unavailable during recording, show the fixed fallback and say explanations require the configured service.
 
-**2:35–3:00 — Explain the AI boundary and next step**
-If watsonx is configured, ask it to explain an eligible result and show retrieved claims. Close by saying the next product categories need their own sourced data and checks; this MVP has no live catalog, pricing, inventory, or purchase action.
+**2:25–2:45 — Show a failure clearly**
+Choose **MacBook Air dual-display** and compare. Point to the laptop display-capacity failure. “This setup does not meet the two-display requirement, so the app shows the failure instead of calling it a match.”
+
+**2:45–3:00 — Close with scope**
+“This MVP supports laptop, dock, and monitor setups only. It has no live seller prices, stock, or purchase action. New categories need their own sourced facts and checks.”
 
 ## Verification checklist
 
@@ -58,7 +61,7 @@ If watsonx is configured, ask it to explain an eligible result and show retrieve
 - **3-minute demo video URL:** Paste the publicly accessible link to the uploaded video into the portal.
 - **Written problem and solution statement:** Use the section above (213 words).
 - **Written technology statement (including IBM Bob):** Use the section above (updated for current behavior; under 500 words).
-- **Code repository:** Public GitHub repository: <https://github.com/abh1shek6/tech-decision-translator>. The latest `main` revision from this workspace is published (commit `6c898c6`).
+- **Code repository:** Public GitHub repository: <https://github.com/abh1shek6/tech-decision-translator>. The latest `main` revision from this workspace is published.
 
 ## Boundaries
 
